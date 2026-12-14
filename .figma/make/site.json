@@ -1,1 +1,10 @@
-{}
+{
+  "description": "Join Secret Santa rooms, share gift preferences, and receive a private gift recipient assignment—making group gift exchanges easy across devices.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
