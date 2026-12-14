@@ -1,18 +1,18 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
-import { useActionState, useEffect } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  createRoomAction,
-  joinRoomAction,
-  logoutAction,
-  type ActionState,
-} from '@/app/(frontend)/actions'
-import { ArrowIcon, CalendarIcon, GiftIcon, SparkleIcon, UsersIcon } from '@/components/Icons'
+import { createRoomAction, joinRoomAction, logoutAction } from '@/app/(frontend)/actions'
+import { ArrowIcon, CalendarIcon, GiftIcon, UsersIcon } from './Icons'
+import AuthPanel from './AuthPanel'
+import Guide from './Guide'
+import Masthead from './Masthead'
+import Panel from './Panel'
+import Santa from './Santa'
 
 type RoomSummary = {
-  code: string
   date: string | null
   id: string
   memberCount: number
@@ -20,227 +20,276 @@ type RoomSummary = {
   status: 'open' | 'drawn'
 }
 
-const initialState: ActionState = { success: false, message: '' }
+type Intent = 'create' | 'join' | 'login'
 
-function formatDate(value: string | null) {
-  if (!value) return 'Date not set'
-  return new Intl.DateTimeFormat('en', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(value))
-}
-
-export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSummary[] }) {
+export default function Dashboard({
+  viewer,
+}: {
+  viewer: { name: string; rooms: RoomSummary[] } | null
+}) {
+  const [intent, setIntent] = useState<Intent | null>(null)
   const router = useRouter()
-  const [createState, createRoom, creating] = useActionState(createRoomAction, initialState)
-  const [joinState, joinRoom, joining] = useActionState(joinRoomAction, initialState)
-
+  const signedIn = !!viewer
   useEffect(() => {
-    const roomID = createState.roomID || joinState.roomID
-    if (roomID) router.push(`/room/${roomID}`)
-  }, [createState.roomID, joinState.roomID, router])
+    if (signedIn && intent === 'login') setIntent(null)
+  }, [signedIn, intent])
+
+  const buttons = (
+    <div className="arrive flex flex-wrap justify-center gap-3 [animation-delay:170ms] md:justify-start lg:gap-4">
+      <button className="primary-button" onClick={() => setIntent('create')}>
+        <GiftIcon className="size-5" /> Create a room
+      </button>
+      <button className="secondary-button" onClick={() => setIntent('join')}>
+        <UsersIcon className="size-5" /> Join a room
+      </button>
+    </div>
+  )
 
   return (
-    <main className="paper-grid min-h-screen bg-[#f6f1e8] text-[#241e1b]">
-      <header className="border-b-2 border-[#a92d27] bg-[#fffdf9]">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
-          <Link className="flex items-center gap-3" href="/">
-            <span className="grid size-9 place-items-center bg-[#a92d27] text-white">
-              <GiftIcon className="size-5" />
-            </span>
-            <span className="font-display text-3xl font-normal">Mistle</span>
-          </Link>
+    <>
+      <Masthead>
+        {viewer ? (
           <form
             action={async () => {
               await logoutAction()
               router.refresh()
             }}
           >
-            <button
-              className="border-b border-[#241e1b] pb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#241e1b] transition hover:text-[#a92d27]"
-              type="submit"
-            >
-              Sign out
-            </button>
+            <button className="ink-link">Sign out</button>
           </form>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-7xl px-6 py-10 lg:px-10 lg:py-14">
-        <div className="mb-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#a92d27]">
-              <SparkleIcon className="size-4" /> Your exchanges
-            </p>
-            <h1 className="font-display text-4xl font-normal tracking-tight sm:text-5xl">
-              Good to see you, {name.split(' ')[0]}.
-            </h1>
+        ) : (
+          <>
+            <a className="ink-link" href="#how-it-works">
+              How it works
+            </a>
+            <a className="ink-link hidden sm:block" href="#faq">
+              FAQ
+            </a>
+            <button
+              className="secondary-button min-h-10 gap-2 px-3.5 py-2 sm:min-h-11 sm:px-6"
+              onClick={() => setIntent('login')}
+            >
+              Sign in <ArrowIcon className="hidden size-[18px] sm:block" />
+            </button>
+          </>
+        )}
+      </Masthead>
+      <main>
+        {viewer ? (
+          <div className="page-width py-12 md:py-18">
+            <div className="arrive flex flex-col items-center justify-between gap-7 text-center md:flex-row md:text-left">
+              <h1 className="min-w-0 font-display text-5xl font-medium tracking-[-.05em] wrap-anywhere md:text-6xl">
+                Hello, <em className="text-cherry">{viewer.name.split(' ')[0]}!</em>
+              </h1>
+              <div className="shrink-0">{buttons}</div>
+            </div>
+            <Rooms rooms={viewer.rooms} />
           </div>
-          <p className="max-w-sm border-l-2 border-[#a92d27] pl-4 leading-7 text-[#665e58]">
-            Create a new tradition or use an invite code to join your people.
+        ) : (
+          <>
+            <section className="page-width grid items-center gap-10 pt-12 pb-14 text-center md:grid-cols-[51%_49%] md:gap-0 md:pt-[clamp(3rem,4.6vw,4.8rem)] md:pb-[clamp(3.8rem,5.6vw,6rem)] md:text-left">
+              <div>
+                <h1 className="arrive font-display text-[min(14.1vw,5.7rem)] leading-[1.02] font-medium tracking-[-.045em] md:text-[min(7.5vw,6.55rem)]">
+                  Secret Santa,
+                  <br />
+                  <em className="text-cherry">
+                    made{' '}
+                    <span className="relative inline-block">
+                      simple.
+                      <svg
+                        className="absolute -bottom-[.17em] left-0 w-full overflow-visible"
+                        viewBox="0 0 280 25"
+                        aria-hidden="true"
+                      >
+                        <path
+                          className="underline-stroke"
+                          fill="currentColor"
+                          d="M1 20Q113-10 267 8Q281 11 275 14C181 6 85 10 1 22Z"
+                        />
+                      </svg>
+                    </span>
+                  </em>
+                </h1>
+                <p className="arrive mx-auto mt-8 mb-7 max-w-[26em] text-[17px] leading-[1.55] text-muted [animation-delay:90ms] md:mx-0 md:max-w-[94%] lg:mt-10 lg:mb-9 lg:max-w-[23em] lg:text-[20px]">
+                  Bring your people together, share wishlists, and draw names in secret. We’ll keep
+                  the surprise.
+                </p>
+                {buttons}
+              </div>
+              <Santa />
+            </section>
+            <Guide />
+          </>
+        )}
+      </main>
+      {intent && !(viewer && intent === 'login') && (
+        <Panel onClose={() => setIntent(null)}>
+          {viewer ? (
+            <RoomForm create={intent === 'create'} name={viewer.name} />
+          ) : (
+            <AuthPanel intent={intent} />
+          )}
+        </Panel>
+      )}
+    </>
+  )
+}
+
+function Rooms({ rooms }: { rooms: RoomSummary[] }) {
+  return (
+    <section className="arrive mt-14 border-t border-rule pt-9 [animation-delay:110ms]">
+      <h2 className="panel-title">
+        Your rooms <span className="ml-1 text-cherry italic">({rooms.length})</span>
+      </h2>
+      {rooms.length ? (
+        <ul className="mt-8 divide-y divide-rule border-y border-rule">
+          {rooms.map((room) => (
+            <li key={room.id}>
+              <Link
+                href={`/room/${room.id}`}
+                className="group flex items-center gap-4 py-6 transition-colors hover:bg-cherry/5 sm:gap-8 sm:px-4"
+              >
+                <Image
+                  src={room.status === 'drawn' ? '/present.webp' : '/invite.webp'}
+                  alt=""
+                  width={72}
+                  height={72}
+                  className="w-14 transition-transform group-hover:-rotate-6 sm:w-18"
+                />
+                <div className="flex flex-1 flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <p className="caption">
+                      {room.status === 'drawn' ? 'Names drawn' : 'Collecting wishes'}
+                    </p>
+                    <h3 className="mt-1 font-display text-2xl tracking-tight wrap-anywhere sm:text-3xl">
+                      {room.name}
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-sm text-muted md:gap-8">
+                    <span className="flex items-center gap-2">
+                      <UsersIcon className="size-4" />
+                      {room.memberCount}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <CalendarIcon className="size-4" />
+                      {room.date
+                        ? new Date(room.date).toLocaleDateString('en', {
+                            dateStyle: 'medium',
+                            timeZone: 'UTC',
+                          })
+                        : 'No date set'}
+                    </span>
+                  </div>
+                </div>
+                <ArrowIcon className="size-6 text-cherry transition-transform group-hover:translate-x-1" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="mx-auto mt-10 max-w-sm text-center">
+          <Image src="/invite.webp" alt="" className="mx-auto" width={145} height={145} />
+          <h3 className="mt-3 font-display text-3xl tracking-tight">Your first exchange</h3>
+          <p className="mt-3 leading-relaxed text-muted">
+            Create a room to invite your group, or join one with a code from your host.
           </p>
         </div>
+      )}
+    </section>
+  )
+}
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <form
-            action={createRoom}
-            className="border-2 border-[#a92d27] bg-[#a92d27] p-6 text-white shadow-[7px_7px_0_#241e1b] sm:p-8"
-          >
-            <div className="mb-7 flex items-start justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/75">
-                  Host an exchange
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-normal">Create a room</h2>
-              </div>
-              <GiftIcon className="size-7 text-white" />
-            </div>
+function RoomForm({ create, name }: { create: boolean; name: string }) {
+  const router = useRouter()
+  const [state, submit, pending] = useActionState(create ? createRoomAction : joinRoomAction, {
+    success: false,
+    message: '',
+  })
+  useEffect(() => {
+    if (state.roomID) router.push(`/room/${state.roomID}`)
+  }, [state.roomID, router])
+  return (
+    <div className="arrive">
+      <h2 className="panel-title" id="panel-title">
+        {create ? 'Create a room' : 'Join a room'}
+      </h2>
+      <form action={submit} className="mt-7 grid gap-5">
+        {create ? (
+          <>
+            <label>
+              <span className="form-label">Room name</span>
+              <input
+                className="field"
+                name="name"
+                minLength={3}
+                maxLength={100}
+                placeholder="Family Christmas"
+                required
+              />
+            </label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="sm:col-span-2">
-                <span className="form-label-light">Room name</span>
-                <input
-                  className="field-dark"
-                  maxLength={100}
-                  name="name"
-                  placeholder="The Anderson Exchange"
-                  required
-                />
+              <label>
+                <span className="form-label">Exchange date</span>
+                <input className="field" name="exchangeDate" type="date" />
               </label>
               <label>
-                <span className="form-label-light">Exchange date</span>
-                <input className="field-dark" name="exchangeDate" type="date" />
-              </label>
-              <label>
-                <span className="form-label-light">Budget</span>
-                <input
-                  className="field-dark"
-                  min="0"
-                  name="budget"
-                  placeholder="$50"
-                  type="number"
-                />
-              </label>
-              <label className="sm:col-span-2">
-                <span className="form-label-light">A note for the group</span>
-                <textarea
-                  className="field-dark min-h-24 resize-none"
-                  maxLength={600}
-                  name="message"
-                  placeholder="Cozy gifts, handmade surprises, and no peeking."
-                />
-              </label>
-            </div>
-            {createState.message && !createState.success && (
-              <p className="mt-4 text-sm text-[#ffc4b4]" role="status">
-                {createState.message}
-              </p>
-            )}
-            <button
-              className="mt-5 flex w-full items-center justify-center gap-2 border border-white bg-white px-5 py-3.5 text-sm font-bold text-[#a92d27] transition hover:bg-[#241e1b] hover:text-white disabled:opacity-60"
-              disabled={creating}
-              type="submit"
-            >
-              {creating ? 'Creating...' : 'Create room'}
-              <ArrowIcon className="size-4" />
-            </button>
-          </form>
-
-          <form action={joinRoom} className="border-2 border-[#a92d27] bg-[#fffdf9] p-6 sm:p-8">
-            <div className="mb-7 flex items-start justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#a92d27]">
-                  Have an invite?
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-normal">Join a room</h2>
-              </div>
-              <UsersIcon className="size-7 text-[#a92d27]" />
-            </div>
-            <div className="space-y-4">
-              <label className="block">
-                <span className="form-label">Invite code</span>
-                <input
-                  autoCapitalize="characters"
-                  className="field font-mono uppercase tracking-[0.16em]"
-                  maxLength={10}
-                  name="code"
-                  placeholder="A1B2C3D4E5"
-                  required
-                />
-              </label>
-              <label className="block">
-                <span className="form-label">Your name in this room</span>
+                <span className="form-label">Budget ($)</span>
                 <input
                   className="field"
-                  defaultValue={name}
-                  maxLength={80}
-                  name="displayName"
-                  required
+                  name="budget"
+                  type="number"
+                  min="0"
+                  max="100000"
+                  placeholder="50"
                 />
               </label>
             </div>
-            {joinState.message && !joinState.success && (
-              <p className="mt-4 text-sm text-[#a14335]" role="status">
-                {joinState.message}
-              </p>
-            )}
-            <button className="secondary-button mt-5 w-full" disabled={joining} type="submit">
-              {joining ? 'Joining...' : 'Join room'}
-              <ArrowIcon className="size-4" />
-            </button>
-          </form>
-        </div>
-
-        <section className="mt-14">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="font-display text-2xl font-normal">Your rooms</h2>
-            <span className="text-sm font-semibold text-[#7d887f]">{rooms.length} total</span>
-          </div>
-          {rooms.length ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {rooms.map((room) => (
-                <Link
-                  className="group border border-[#9f958b] bg-[#fffdf9] p-5 transition hover:-translate-y-1 hover:border-[#a92d27] hover:shadow-[5px_5px_0_#a92d27]"
-                  href={`/room/${room.id}`}
-                  key={room.id}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <span
-                      className={`border-l-2 px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                        room.status === 'drawn'
-                          ? 'border-[#6e756f] bg-[#efeee9] text-[#3f4742]'
-                          : 'border-[#a92d27] bg-[#faeeeb] text-[#85241f]'
-                      }`}
-                    >
-                      {room.status === 'drawn' ? 'Names drawn' : 'Collecting wishes'}
-                    </span>
-                    <ArrowIcon className="size-5 text-[#8a817a] transition group-hover:translate-x-1 group-hover:text-[#a92d27]" />
-                  </div>
-                  <h3 className="mt-5 font-display text-2xl font-normal">{room.name}</h3>
-                  <div className="mt-5 flex flex-wrap gap-4 border-t border-[#d3c9bf] pt-4 text-sm font-semibold text-[#665e58]">
-                    <span className="flex items-center gap-2">
-                      <UsersIcon className="size-4" /> {room.memberCount}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <CalendarIcon className="size-4" /> {formatDate(room.date)}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="border border-dashed border-[#a92d27] bg-[#fffdf9] px-6 py-12 text-center">
-              <GiftIcon className="mx-auto size-8 text-[#a92d27]" />
-              <p className="mt-4 font-display text-xl font-normal">
-                Your first exchange starts here
-              </p>
-              <p className="mt-2 text-sm text-[#708077]">
-                Create a room above or ask a friend for their invite code.
-              </p>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+            <label>
+              <span className="form-label">A note for the group</span>
+              <textarea
+                className="field min-h-24"
+                maxLength={600}
+                name="message"
+                placeholder="Let’s make it a handmade Christmas."
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <label>
+              <span className="form-label">Invite code</span>
+              <input
+                className="field font-mono tracking-widest uppercase"
+                name="code"
+                maxLength={10}
+                autoCapitalize="characters"
+                placeholder="A1B2C3D4E5"
+                required
+              />
+            </label>
+            <label>
+              <span className="form-label">Your name in this room</span>
+              <input
+                className="field"
+                name="displayName"
+                minLength={2}
+                maxLength={80}
+                defaultValue={name}
+                required
+              />
+            </label>
+          </>
+        )}
+        {state.message && (
+          <p className="arrive text-sm text-cherry" role="status">
+            {state.message}
+          </p>
+        )}
+        <button className="primary-button" disabled={pending || state.success}>
+          {pending || state.success ? 'Just a moment…' : create ? 'Create room' : 'Join room'}
+          <ArrowIcon className="size-5" />
+        </button>
+      </form>
+    </div>
   )
 }

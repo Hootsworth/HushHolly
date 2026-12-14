@@ -1,13 +1,16 @@
 'use client'
 
-import { useActionState, useEffect } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   drawNamesAction,
   updatePreferencesAction,
   type ActionState,
 } from '@/app/(frontend)/actions'
-import { CalendarIcon, GiftIcon, LockIcon, SparkleIcon, UsersIcon } from '@/components/Icons'
+import { CalendarIcon, GiftIcon, LockIcon, UsersIcon } from '@/components/Icons'
+
+import Image from 'next/image'
+import Panel from './Panel'
 
 type Participant = {
   assignedTo: {
@@ -21,7 +24,7 @@ type Participant = {
   hasWishes: boolean
   id: string
   isCurrent: boolean
-  preferences: {
+  preferences: null | {
     avoid: string
     deliveryNotes: string
     favorites: string
@@ -47,6 +50,7 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat('en', {
     day: 'numeric',
     month: 'long',
+    timeZone: 'UTC',
     year: 'numeric',
   }).format(new Date(value))
 }
@@ -66,261 +70,261 @@ export default function RoomExperience({
   const [drawState, drawNames, drawing] = useActionState(drawNamesAction, initialState)
   const current = participants.find((participant) => participant.isCurrent)
 
+  const [revealed, setRevealed] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const [copy, setCopy] = useState('Copy code')
+  const drawn = room.status === 'drawn'
+  const match = current?.assignedTo
+  const ready = participants.filter((p) => p.hasWishes).length
+
   useEffect(() => {
     if (preferenceState.success || drawState.success) router.refresh()
-  }, [drawState.success, preferenceState.success, router])
+  }, [preferenceState, drawState, router])
+
+  useEffect(() => {
+    if (copy === 'Copy code') return
+    const timer = setTimeout(() => setCopy('Copy code'), 3000)
+    return () => clearTimeout(timer)
+  }, [copy])
+
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(room.code)
+      setCopy('Copied!')
+    } catch {
+      setCopy('Select the code to copy')
+    }
+  }
 
   return (
-    <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">
-      <section className="relative overflow-hidden border-2 border-[#a92d27] bg-[#a92d27] px-6 py-8 text-white shadow-[8px_8px_0_#241e1b] sm:px-9 sm:py-10">
-        <div className="relative z-10 max-w-3xl">
-          <div className="mb-5 flex flex-wrap items-center gap-3">
-            <span
-              className={`border-l-2 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${
-                room.status === 'drawn'
-                  ? 'border-white bg-white text-[#241e1b]'
-                  : 'border-white bg-[#8d241f] text-white'
-              }`}
-            >
-              {room.status === 'drawn' ? 'Names drawn' : 'Collecting wishes'}
-            </span>
-            {room.isOwner && (
-              <span className="text-xs font-bold uppercase tracking-[0.14em] text-white/75">
-                You’re organizing
-              </span>
-            )}
-          </div>
-          <h1 className="font-display text-4xl leading-tight font-normal tracking-tight sm:text-6xl">
+    <div className="page-width py-10 wrap-anywhere sm:py-14">
+      <section className="arrive flex flex-col justify-between gap-7 border-b border-rule pb-10 lg:flex-row lg:items-center">
+        <div className="max-w-2xl">
+          <p className="caption">
+            {drawn ? 'Names drawn' : 'Collecting wishes'}
+            {room.isOwner ? ' · You’re hosting' : ''}
+          </p>
+          <h1 className="mt-3 font-display text-5xl leading-[1.05] font-medium tracking-[-.05em] sm:text-6xl">
             {room.name}
           </h1>
           {room.message && (
-            <p className="mt-5 max-w-2xl border-l-2 border-white pl-4 text-lg leading-8 text-white/80">
-              {room.message}
-            </p>
+            <p className="mt-4 whitespace-pre-wrap text-lg text-muted">{room.message}</p>
           )}
-          <div className="mt-7 flex flex-wrap gap-x-7 gap-y-3 border-t border-white/40 pt-5 text-sm font-semibold text-white/85">
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium">
             <span className="flex items-center gap-2">
-              <CalendarIcon className="size-4 text-white" />
+              <CalendarIcon className="size-4 text-cherry" />
               {formatDate(room.date)}
             </span>
             <span className="flex items-center gap-2">
-              <GiftIcon className="size-4 text-white" />
-              {room.budget ? `$${room.budget} budget` : 'No budget set'}
+              <GiftIcon className="size-4 text-cherry" />
+              {room.budget !== null ? `$${room.budget} budget` : 'No budget set'}
             </span>
             <span className="flex items-center gap-2">
-              <UsersIcon className="size-4 text-white" />
-              {participants.length} participants
+              <UsersIcon className="size-4 text-cherry" />
+              {participants.length} {participants.length === 1 ? 'person' : 'people'}
             </span>
           </div>
         </div>
-      </section>
-
-      <div className="mt-7 grid gap-7 lg:grid-cols-[1.15fr_.85fr]">
-        <div className="space-y-7">
-          {room.status === 'drawn' && current?.assignedTo && (
-            <section className="overflow-hidden border-2 border-[#a92d27] bg-[#fffdf9] shadow-[6px_6px_0_#a92d27]">
-              <div className="border-b border-[#eedbd3] bg-[#f6e2da] px-6 py-4">
-                <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.17em] text-[#a44234]">
-                  <LockIcon className="size-4" /> Only you can see this
-                </p>
-              </div>
-              <div className="p-6 sm:p-8">
-                <p className="text-sm font-semibold text-[#7b756f]">You’re giving to</p>
-                <h2 className="mt-1 font-display text-4xl font-normal text-[#a92d27]">
-                  {current.assignedTo.displayName}
-                </h2>
-                <div className="mt-7 grid gap-4 sm:grid-cols-3">
-                  {[
-                    ['Their wishlist', current.assignedTo.wishes],
-                    ['Favorites', current.assignedTo.favorites],
-                    ['Best to avoid', current.assignedTo.avoid],
-                  ].map(([label, value]) => (
-                    <div className="border border-[#b8ada3] bg-white p-4" key={label}>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#9c4a3c]">
-                        {label}
-                      </h3>
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#52665d]">
-                        {value || 'No notes yet'}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-
-          <section className="border-2 border-[#9f958b] bg-[#fffdf9] p-6 sm:p-8">
-            <div className="mb-6">
-              <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#a92d27]">
-                Your profile
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-normal">
-                Help your Santa choose well
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-[#718077]">
-                Add as much or as little as you like. You can update this from any device.
-              </p>
-            </div>
-            {current ? (
-              <form action={updatePreferences} className="grid gap-4 sm:grid-cols-2">
-                <input name="participantID" type="hidden" value={current.id} />
-                <label className="sm:col-span-2">
-                  <span className="form-label">Name shown in this room</span>
-                  <input
-                    className="field"
-                    defaultValue={current.displayName}
-                    maxLength={80}
-                    name="displayName"
-                    required
-                  />
-                </label>
-                <label>
-                  <span className="form-label">Gift ideas or wishlist</span>
-                  <textarea
-                    className="field min-h-32 resize-none"
-                    defaultValue={current.preferences.wishes}
-                    maxLength={1200}
-                    name="wishes"
-                    placeholder="Books, cozy socks, pottery..."
-                  />
-                </label>
-                <label>
-                  <span className="form-label">Favorites</span>
-                  <textarea
-                    className="field min-h-32 resize-none"
-                    defaultValue={current.preferences.favorites}
-                    maxLength={800}
-                    name="favorites"
-                    placeholder="Colors, snacks, hobbies, shops..."
-                  />
-                </label>
-                <label>
-                  <span className="form-label">Best to avoid</span>
-                  <textarea
-                    className="field min-h-24 resize-none"
-                    defaultValue={current.preferences.avoid}
-                    maxLength={800}
-                    name="avoid"
-                    placeholder="Allergies, dislikes, no-clutter wishes..."
-                  />
-                </label>
-                <label>
-                  <span className="form-label">Private delivery notes</span>
-                  <textarea
-                    className="field min-h-24 resize-none"
-                    defaultValue={current.preferences.deliveryNotes}
-                    maxLength={500}
-                    name="deliveryNotes"
-                    placeholder="Address or delivery timing"
-                  />
-                </label>
-                <div className="flex flex-col-reverse gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-                  <p
-                    className={`text-sm ${
-                      preferenceState.success ? 'text-[#2c684c]' : 'text-[#a14335]'
-                    }`}
-                    role="status"
-                  >
-                    {preferenceState.message}
-                  </p>
-                  <button className="primary-button sm:w-auto" disabled={saving} type="submit">
-                    {saving ? 'Saving...' : 'Save my wishlist'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <p className="border-l-4 border-[#a92d27] bg-[#f6e8e1] p-4 text-sm text-[#8d4034]">
-                Your participant profile could not be loaded.
-              </p>
-            )}
-          </section>
-        </div>
-
-        <aside className="space-y-7">
-          <section className="border-2 border-[#a92d27] bg-[#faeeeb] p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#9d4b3c]">
-              Invite your people
-            </p>
-            <div className="mt-4 border border-[#a92d27] bg-[#fffdf9] p-4">
-              <code className="block text-center text-lg font-bold tracking-[0.18em] text-[#241e1b]">
+        {!drawn && (
+          <div className="flex shrink-0 items-center gap-5 border border-dashed border-cherry/60 p-5 sm:gap-7">
+            <Image src="/invite.webp" width={96} height={96} alt="" className="w-18 sm:w-24" />
+            <div>
+              <h2 className="caption">Invite code</h2>
+              <code className="mt-1 block text-xl font-semibold tracking-wider select-all sm:text-2xl">
                 {room.code}
               </code>
+              <button
+                className="ink-link mt-1 text-sm font-semibold text-cherry"
+                onClick={copyInvite}
+                aria-live="polite"
+              >
+                <span className="arrive block" key={copy}>
+                  {copy}
+                </span>
+              </button>
             </div>
-            <p className="mt-3 text-xs leading-5 text-[#768078]">
-              Share this code privately. New members can join until names are drawn.
-            </p>
-          </section>
-
-          <section className="border-2 border-[#9f958b] bg-[#fffdf9] p-6">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#a92d27]">
-                  The group
-                </p>
-                <h2 className="mt-1 font-display text-2xl font-normal">
-                  {participants.length} people
-                </h2>
-              </div>
-              <UsersIcon className="size-6 text-[#a92d27]" />
-            </div>
-            <ul className="divide-y divide-[#e8ddcd]">
-              {participants.map((participant) => (
-                <li className="flex items-center justify-between gap-4 py-3" key={participant.id}>
-                  <span className="font-semibold text-[#3c3430]">
-                    {participant.displayName}
-                    {participant.isCurrent && (
-                      <span className="ml-2 text-xs font-medium text-[#8b948e]">You</span>
-                    )}
-                  </span>
-                  <span
-                    className={`size-2.5 ${
-                      participant.hasWishes ? 'bg-[#a92d27]' : 'bg-[#d5c5b0]'
-                    }`}
-                    title={participant.hasWishes ? 'Wishlist ready' : 'Wishlist not started'}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {room.isOwner && room.status === 'open' && (
-            <section className="border-2 border-[#a92d27] bg-[#a92d27] p-6 text-white shadow-[6px_6px_0_#241e1b]">
-              <SparkleIcon className="size-7 text-[#ffd2c5]" />
-              <h2 className="mt-4 font-display text-3xl font-normal">Ready for the draw?</h2>
-              <p className="mt-2 text-sm leading-6 text-[#ffe3dc]">
-                Once drawn, new people can’t join. Everyone will privately see their own match.
+          </div>
+        )}
+      </section>
+      {drawn && (
+        <section className="arrive mt-9 border border-cherry/40 bg-cherry/[.035] p-6 sm:p-8">
+          <div className="flex flex-wrap items-center gap-5">
+            <Image src="/present.webp" alt="" width={94} height={94} className="w-18 sm:w-24" />
+            <div className="flex-1">
+              <p className="caption mb-2 flex items-center gap-2">
+                <LockIcon className="size-4" /> For your eyes only
               </p>
-              <form action={drawNames} className="mt-5">
-                <input name="roomID" type="hidden" value={room.id} />
-                <button
-                  className="flex w-full items-center justify-center gap-2 border border-white bg-white px-5 py-3.5 text-sm font-bold text-[#a92d27] transition hover:bg-[#241e1b] hover:text-white disabled:opacity-60"
-                  disabled={drawing || participants.length < 2}
-                  type="submit"
-                >
-                  {drawing ? 'Drawing names...' : 'Draw names in secret'}
-                </button>
-              </form>
-              {drawState.message && (
-                <p className="mt-3 text-sm text-[#fff0eb]" role="status">
-                  {drawState.message}
-                </p>
-              )}
-              {participants.length < 2 && (
-                <p className="mt-3 text-xs text-[#ffd7cc]">
-                  Invite at least one more person first.
-                </p>
-              )}
-            </section>
+              <h2 className="panel-title">
+                {match ? 'Your secret match' : 'Your match is sealed'}
+              </h2>
+            </div>
+            {match ? (
+              <button
+                className="primary-button w-full sm:w-auto"
+                aria-expanded={revealed}
+                onClick={() => setRevealed(!revealed)}
+              >
+                {revealed ? 'Hide match' : 'Reveal my match'}
+              </button>
+            ) : (
+              <button onClick={() => router.refresh()} className="secondary-button">
+                Refresh match
+              </button>
+            )}
+          </div>
+          {revealed && match && (
+            <div className="arrive mt-6 border-t border-rule pt-6">
+              <p className="font-display text-3xl">
+                You’re giving to <em className="text-cherry">{match.displayName}</em>
+              </p>
+              <dl className="mt-6 grid gap-6 sm:grid-cols-3">
+                {[
+                  ['Their wishlist', match.wishes],
+                  ['Favorites', match.favorites],
+                  ['Best to avoid', match.avoid],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="caption">{label}</dt>
+                    <dd className="mt-2 whitespace-pre-wrap text-muted">
+                      {value || 'No notes yet'}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
-
-          {room.status === 'drawn' && !current?.assignedTo && (
-            <section className="border-2 border-[#a92d27] bg-[#fff5f0] p-6">
-              <LockIcon className="size-6 text-[#a92d27]" />
-              <h2 className="mt-3 font-display text-2xl font-normal">Your match is sealed</h2>
-              <p className="mt-2 text-sm leading-6 text-[#786f68]">
-                Refresh the page to reveal your private assignment.
-              </p>
-            </section>
+        </section>
+      )}
+      <div className="arrive mt-10 grid gap-12 [animation-delay:100ms] lg:grid-cols-[1.65fr_1fr]">
+        <section>
+          <div className="mb-6 flex items-center gap-4">
+            <Image src="/wishlist.webp" alt="" width={66} height={66} />
+            <h2 className="panel-title">Your wishlist</h2>
+          </div>
+          {current?.preferences ? (
+            <form action={updatePreferences} className="grid gap-5 sm:grid-cols-2">
+              <input name="participantID" type="hidden" value={current.id} />
+              <label className="sm:col-span-2">
+                <span className="form-label">Your name in this room</span>
+                <input
+                  className="field"
+                  defaultValue={current.displayName}
+                  maxLength={80}
+                  name="displayName"
+                  required
+                />
+              </label>
+              {(
+                [
+                  ['wishes', 'Gift ideas', 'Books, cozy socks, pottery…', 1200],
+                  ['favorites', 'Favorites', 'Colors, snacks, hobbies, shops…', 800],
+                  ['avoid', 'Best to avoid', 'Allergies or things you already have…', 800],
+                  [
+                    'deliveryNotes',
+                    'Private notes (only you)',
+                    'Delivery reminders for yourself…',
+                    500,
+                  ],
+                ] as const
+              ).map(([key, label, example, max]) => (
+                <label key={key}>
+                  <span className="form-label">{label}</span>
+                  <textarea
+                    className="field min-h-28"
+                    name={key}
+                    defaultValue={current.preferences?.[key]}
+                    maxLength={max}
+                    placeholder={example}
+                  />
+                </label>
+              ))}
+              <div className="flex flex-wrap items-center gap-5 sm:col-span-2">
+                <button className="primary-button" disabled={saving}>
+                  {saving ? 'Saving…' : 'Save my wishlist'}
+                </button>
+                {!saving && (
+                  <p role="status" className="arrive text-sm font-semibold text-cherry">
+                    {preferenceState.message}
+                  </p>
+                )}
+              </div>
+            </form>
+          ) : (
+            <p>Your participant profile could not be loaded.</p>
+          )}
+        </section>
+        <aside className="lg:border-l lg:border-rule lg:pl-10">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="panel-title">The group</h2>
+            <button
+              className="ink-link text-sm font-semibold text-cherry"
+              onClick={() => router.refresh()}
+            >
+              Refresh
+            </button>
+          </div>
+          <p className="mt-2 text-sm text-muted">
+            {ready} of {participants.length} wishlists started
+          </p>
+          <ul className="mt-5 divide-y divide-rule border-y border-rule">
+            {participants.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-4 py-4">
+                <span className="font-medium">
+                  {p.displayName}
+                  {p.isCurrent && <em className="ml-2 text-sm text-muted">You</em>}
+                </span>
+                <span className={`shrink-0 text-sm ${p.hasWishes ? 'text-cherry' : 'text-muted'}`}>
+                  {p.hasWishes ? 'List started' : 'No wishes yet'}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {!drawn && (
+            <div className="mt-8">
+              {room.isOwner ? (
+                <>
+                  <h3 className="font-display text-2xl tracking-tight">Ready for the draw?</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    {participants.length < 2
+                      ? 'Invite at least one more person, then refresh the group.'
+                      : 'Check that everyone has joined before drawing names.'}
+                  </p>
+                  <button
+                    className="secondary-button mt-5 w-full"
+                    disabled={participants.length < 2 || drawing}
+                    onClick={() => setConfirm(true)}
+                  >
+                    Draw names
+                  </button>
+                  {confirm && !drawState.success && (
+                    <Panel onClose={() => setConfirm(false)}>
+                      <h2 className="panel-title" id="panel-title">
+                        Draw names?
+                      </h2>
+                      <p className="mt-3 leading-relaxed text-muted">
+                        All {participants.length} people will get a private match. Nobody else can
+                        join after this, and the draw can’t be undone.
+                      </p>
+                      <form action={drawNames} className="mt-6">
+                        <input name="roomID" type="hidden" value={room.id} />
+                        <button className="primary-button w-full" disabled={drawing}>
+                          {drawing ? 'Drawing names…' : 'Confirm draw'}
+                        </button>
+                        {drawState.message && (
+                          <p role="status" className="mt-3 text-cherry">
+                            {drawState.message}
+                          </p>
+                        )}
+                      </form>
+                    </Panel>
+                  )}
+                </>
+              ) : (
+                <p className="text-muted">
+                  Once your host draws names, refresh this room to open your secret match.
+                </p>
+              )}
+            </div>
           )}
         </aside>
       </div>

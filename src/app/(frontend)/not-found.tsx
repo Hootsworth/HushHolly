@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from 'next/link'
 
 /**
  * Custom not-found page for the frontend.
@@ -9,14 +9,11 @@ import Link from "next/link"
 export default function NotFound() {
   return (
     <main className="mx-auto flex min-h-[50vh] max-w-2xl flex-col items-center justify-center px-8 py-16 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">Page Not Found</h1>
-      <p className="mt-4 text-zinc-600">
+      <h1 className="panel-title">Page Not Found</h1>
+      <p className="mt-4 text-muted">
         The page you&apos;re looking for doesn&apos;t exist or has been moved.
       </p>
-      <Link
-        className="mt-6 font-medium text-blue-600 underline-offset-4 hover:underline"
-        href="/"
-      >
+      <Link className="ink-link mt-6 font-medium text-cherry" href="/">
         &larr; Back to Home
       </Link>
     </main>

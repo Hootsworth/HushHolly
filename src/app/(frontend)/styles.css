@@ -1,148 +1,213 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,72,400;0,72,500;0,72,600;1,72,500&display=swap');
 @import 'tailwindcss';
 
 @theme {
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --color-cherry: #bf1f26;
+  --color-paper: #fffbf3;
+  --color-ink: #2b1d19;
+  --color-muted: #584944;
+  --color-rule: #dccdc1;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
   }
-
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
   body {
     font-family: var(--font-sans);
-    background: #f6f1e8;
+    background-image: url('/paper.svg');
   }
-
-  button,
-  a {
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  a,
+  button {
     -webkit-tap-highlight-color: transparent;
   }
-
+  :focus-visible {
+    outline: 2px solid var(--color-cherry);
+    outline-offset: 4px;
+  }
   ::selection {
-    background: #e8b4a6;
-    color: #241e1b;
+    background: #f8c8c3;
+    color: var(--color-ink);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  input,
+  textarea {
+    min-width: 0;
+  }
+  dialog[open] {
+    animation: unpack 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    background-image: url('/paper.svg');
+  }
+  dialog[open]::backdrop {
+    animation: fade 0.22s ease-out;
   }
 }
 
 @layer components {
+  .page-width {
+    @apply mx-auto w-[89%] max-w-[1170px] lg:w-[84%];
+  }
+  .ribbon {
+    background: repeating-linear-gradient(
+      -52deg,
+      var(--color-cherry) 0 10px,
+      transparent 10px 20px
+    );
+  }
+  .panel-title {
+    @apply font-display text-[34px] leading-tight font-medium tracking-[-.045em] sm:text-[38px];
+  }
+  .caption {
+    @apply text-xs font-bold uppercase tracking-[.14em] text-cherry;
+  }
   .field {
-    width: 100%;
-    border: 1px solid #9f958b;
-    border-radius: 0;
-    background: #fffdf9;
-    padding: 0.82rem 0.95rem;
-    color: #241e1b;
-    outline: none;
-    transition:
-      border-color 160ms ease,
-      box-shadow 160ms ease,
-      background 160ms ease;
+    @apply block w-full rounded-sm border border-[#cfc0b5] bg-white/60 px-3.5 py-3 text-base text-ink outline-none transition duration-200 placeholder:text-[#897b73] hover:border-[#96857b] focus:border-cherry focus:bg-white focus:ring-3 focus:ring-cherry/10;
   }
-
-  .field::placeholder {
-    color: #9a9e97;
-  }
-
-  .field:focus {
-    border-color: #a92d27;
-    background: white;
-    box-shadow: 3px 3px 0 rgba(169, 45, 39, 0.14);
-  }
-
-  .field-dark {
-    width: 100%;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 0;
-    background: rgba(255, 255, 255, 0.08);
-    padding: 0.82rem 0.95rem;
-    color: white;
-    outline: none;
-    transition:
-      border-color 160ms ease,
-      background 160ms ease;
-  }
-
-  .field-dark::placeholder {
-    color: #9db0a9;
-  }
-
-  .field-dark:focus {
-    border-color: #ffffff;
-    background: rgba(255, 255, 255, 0.12);
-  }
-
-  .form-label,
-  .form-label-light {
-    margin-bottom: 0.4rem;
-    display: block;
-    font-size: 0.82rem;
-    font-weight: 700;
-  }
-
   .form-label {
-    color: #3c3430;
+    @apply mb-2 block text-sm font-semibold transition-colors;
   }
-
-  .form-label-light {
-    color: #d8e4df;
+  label:focus-within .form-label {
+    @apply text-cherry;
   }
-
   .primary-button,
   .secondary-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: 0;
-    padding: 0.88rem 1.25rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-    transition:
-      transform 160ms ease,
-      background 160ms ease,
-      opacity 160ms ease;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[5px] border-[1.5px] border-cherry px-4 py-3 text-[15px] leading-snug font-semibold transition duration-200 enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[.975] sm:gap-2.5 lg:min-h-14 lg:px-7 lg:text-[17px];
   }
-
   .primary-button {
-    background: #a92d27;
-    color: white;
+    @apply bg-cherry text-white enabled:hover:border-[#9f161e] enabled:hover:bg-[#9f161e];
   }
-
-  .primary-button:hover:not(:disabled) {
-    background: #c23831;
-    transform: translate(-1px, -1px);
-    box-shadow: 3px 3px 0 #241e1b;
-  }
-
   .secondary-button {
-    border: 1px solid #241e1b;
-    background: transparent;
-    color: #241e1b;
+    @apply text-cherry enabled:hover:bg-cherry/7;
   }
-
-  .secondary-button:hover:not(:disabled) {
-    border-color: #241e1b;
-    background: #241e1b;
-    color: white;
+  .primary-button svg,
+  .secondary-button svg {
+    transition: transform 0.25s ease-out;
   }
-
-  .primary-button:disabled,
-  .secondary-button:disabled {
-    cursor: not-allowed;
-    opacity: 0.58;
+  .primary-button:hover svg,
+  .secondary-button:hover svg {
+    transform: rotate(-8deg) scale(1.08);
+  }
+  .ink-link {
+    @apply relative transition-colors hover:text-cherry;
+  }
+  .ink-link::after {
+    content: '';
+    @apply absolute right-0 -bottom-1 left-0 h-px origin-left scale-x-0 bg-cherry transition-transform duration-300;
+  }
+  .ink-link:hover::after {
+    @apply scale-x-100;
+  }
+  .arrive {
+    animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .santa {
+    animation: deliver 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  .santa img {
+    transition: transform 0.5s cubic-bezier(0.25, 1.7, 0.5, 1);
+    transform-origin: 48% 94%;
+  }
+  .santa:hover img {
+    transform: rotate(-2deg) translateY(-4px);
+  }
+  .santa path {
+    animation: twinkle 3.8s ease-in-out infinite;
+  }
+  .santa g:nth-child(even) path {
+    animation-delay: -1.4s;
+  }
+  .santa g:nth-child(3n) path {
+    animation-delay: -2.8s;
+  }
+  .underline-stroke {
+    animation: pen 0.55s 0.42s ease-out backwards;
   }
 }
 
-.paper-grid {
-  background-image:
-    linear-gradient(rgba(80, 68, 59, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(80, 68, 59, 0.03) 1px, transparent 1px);
-  background-size:
-    100% 28px,
-    28px 100%;
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pen {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes unpack {
+  from {
+    opacity: 0;
+    transform: translateY(16px) rotate(-1deg) scale(0.97);
+  }
+}
+@keyframes deliver {
+  from {
+    opacity: 0;
+    transform: translateX(28px) rotate(3deg);
+  }
+}
+@keyframes twinkle {
+  0%,
+  70%,
+  100% {
+    transform: scale(1);
+  }
+  82% {
+    transform: scale(0.47) rotate(12deg);
+    opacity: 0.65;
+  }
+  93% {
+    transform: scale(1.14);
+  }
+}
+
+@media (max-width: 400px) {
+  .primary-button,
+  .secondary-button {
+    padding-inline: 10px;
+    gap: 6px;
+    font-size: 14px;
+  }
+  header nav {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after,
+  dialog[open]::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .figma-custom-code-fragment {
