@@ -13,6 +13,7 @@
 
   body {
     font-family: var(--font-sans);
+    background: #f6f1e8;
   }
 
   button,
@@ -22,18 +23,18 @@
 
   ::selection {
     background: #e8b4a6;
-    color: #18392f;
+    color: #241e1b;
   }
 }
 
 @layer components {
   .field {
     width: 100%;
-    border: 1px solid #d8cdbd;
-    border-radius: 0.85rem;
-    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid #9f958b;
+    border-radius: 0;
+    background: #fffdf9;
     padding: 0.82rem 0.95rem;
-    color: #18392f;
+    color: #241e1b;
     outline: none;
     transition:
       border-color 160ms ease,
@@ -46,15 +47,15 @@
   }
 
   .field:focus {
-    border-color: #c74332;
+    border-color: #a92d27;
     background: white;
-    box-shadow: 0 0 0 3px rgba(199, 67, 50, 0.1);
+    box-shadow: 3px 3px 0 rgba(169, 45, 39, 0.14);
   }
 
   .field-dark {
     width: 100%;
     border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 0.85rem;
+    border-radius: 0;
     background: rgba(255, 255, 255, 0.08);
     padding: 0.82rem 0.95rem;
     color: white;
@@ -69,7 +70,7 @@
   }
 
   .field-dark:focus {
-    border-color: #efaa98;
+    border-color: #ffffff;
     background: rgba(255, 255, 255, 0.12);
   }
 
@@ -82,7 +83,7 @@
   }
 
   .form-label {
-    color: #294c41;
+    color: #3c3430;
   }
 
   .form-label-light {
@@ -95,7 +96,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 999px;
+    border-radius: 0;
     padding: 0.88rem 1.25rem;
     font-size: 0.875rem;
     font-weight: 700;
@@ -106,24 +107,25 @@
   }
 
   .primary-button {
-    background: #c74332;
+    background: #a92d27;
     color: white;
   }
 
   .primary-button:hover:not(:disabled) {
-    background: #d95240;
-    transform: translateY(-1px);
+    background: #c23831;
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 #241e1b;
   }
 
   .secondary-button {
-    border: 1px solid #bdb09d;
+    border: 1px solid #241e1b;
     background: transparent;
-    color: #18392f;
+    color: #241e1b;
   }
 
   .secondary-button:hover:not(:disabled) {
-    border-color: #18392f;
-    background: #18392f;
+    border-color: #241e1b;
+    background: #241e1b;
     color: white;
   }
 
@@ -132,6 +134,15 @@
     cursor: not-allowed;
     opacity: 0.58;
   }
+}
+
+.paper-grid {
+  background-image:
+    linear-gradient(rgba(80, 68, 59, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(80, 68, 59, 0.03) 1px, transparent 1px);
+  background-size:
+    100% 28px,
+    28px 100%;
 }
 
 .figma-custom-code-fragment {

@@ -64,17 +64,17 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
     })
 
     return (
-      <main className="min-h-screen bg-[#f7f1e7] text-[#18392f]">
-        <header className="border-b border-[#ded1be]">
+      <main className="paper-grid min-h-screen bg-[#f6f1e8] text-[#241e1b]">
+        <header className="border-b-2 border-[#a92d27] bg-[#fffdf9]">
           <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
             <Link className="flex items-center gap-3" href="/">
-              <span className="grid size-10 place-items-center rounded-full bg-[#c74332] text-white">
+              <span className="grid size-9 place-items-center bg-[#a92d27] text-white">
                 <GiftIcon className="size-5" />
               </span>
-              <span className="font-display text-2xl font-semibold">Mistle</span>
+              <span className="font-display text-3xl font-normal">Mistle</span>
             </Link>
             <Link
-              className="flex items-center gap-2 text-sm font-bold text-[#61756b] transition hover:text-[#c74332]"
+              className="flex items-center gap-2 border-b border-[#241e1b] pb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#241e1b] transition hover:text-[#a92d27]"
               href="/"
             >
               <ArrowIcon className="size-4 rotate-180" /> All rooms

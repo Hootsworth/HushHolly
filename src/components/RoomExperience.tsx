@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect, useState } from 'react'
+import { useActionState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   drawNamesAction,
@@ -59,7 +59,6 @@ export default function RoomExperience({
   participants: Participant[]
 }) {
   const router = useRouter()
-  const [copied, setCopied] = useState(false)
   const [preferenceState, updatePreferences, saving] = useActionState(
     updatePreferencesAction,
     initialState,
@@ -71,51 +70,45 @@ export default function RoomExperience({
     if (preferenceState.success || drawState.success) router.refresh()
   }, [drawState.success, preferenceState.success, router])
 
-  const copyCode = async () => {
-    await navigator.clipboard.writeText(room.code)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
-
   return (
     <div className="mx-auto max-w-7xl px-6 py-8 lg:px-10 lg:py-12">
-      <section className="relative overflow-hidden rounded-[2rem] bg-[#18392f] px-6 py-8 text-white sm:px-9 sm:py-10">
-        <div className="absolute -right-20 -top-24 size-64 rounded-full border-[42px] border-[#c74332]/30" />
-        <div className="absolute bottom-0 right-1/3 size-28 translate-y-1/2 rounded-full bg-[#d9a84e]/20 blur-xl" />
+      <section className="relative overflow-hidden border-2 border-[#a92d27] bg-[#a92d27] px-6 py-8 text-white shadow-[8px_8px_0_#241e1b] sm:px-9 sm:py-10">
         <div className="relative z-10 max-w-3xl">
           <div className="mb-5 flex flex-wrap items-center gap-3">
             <span
-              className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${
+              className={`border-l-2 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${
                 room.status === 'drawn'
-                  ? 'bg-[#d7ebdf] text-[#1f5b40]'
-                  : 'bg-[#f2d9cf] text-[#8f392d]'
+                  ? 'border-white bg-white text-[#241e1b]'
+                  : 'border-white bg-[#8d241f] text-white'
               }`}
             >
               {room.status === 'drawn' ? 'Names drawn' : 'Collecting wishes'}
             </span>
             {room.isOwner && (
-              <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#c7d6d0]">
+              <span className="text-xs font-bold uppercase tracking-[0.14em] text-white/75">
                 You’re organizing
               </span>
             )}
           </div>
-          <h1 className="font-display text-4xl leading-tight font-semibold tracking-tight sm:text-6xl">
+          <h1 className="font-display text-4xl leading-tight font-normal tracking-tight sm:text-6xl">
             {room.name}
           </h1>
           {room.message && (
-            <p className="mt-5 max-w-2xl text-lg leading-8 text-[#c8d6d0]">{room.message}</p>
+            <p className="mt-5 max-w-2xl border-l-2 border-white pl-4 text-lg leading-8 text-white/80">
+              {room.message}
+            </p>
           )}
-          <div className="mt-7 flex flex-wrap gap-x-7 gap-y-3 text-sm font-semibold text-[#d8e1dd]">
+          <div className="mt-7 flex flex-wrap gap-x-7 gap-y-3 border-t border-white/40 pt-5 text-sm font-semibold text-white/85">
             <span className="flex items-center gap-2">
-              <CalendarIcon className="size-4 text-[#efaa98]" />
+              <CalendarIcon className="size-4 text-white" />
               {formatDate(room.date)}
             </span>
             <span className="flex items-center gap-2">
-              <GiftIcon className="size-4 text-[#efaa98]" />
+              <GiftIcon className="size-4 text-white" />
               {room.budget ? `$${room.budget} budget` : 'No budget set'}
             </span>
             <span className="flex items-center gap-2">
-              <UsersIcon className="size-4 text-[#efaa98]" />
+              <UsersIcon className="size-4 text-white" />
               {participants.length} participants
             </span>
           </div>
@@ -125,7 +118,7 @@ export default function RoomExperience({
       <div className="mt-7 grid gap-7 lg:grid-cols-[1.15fr_.85fr]">
         <div className="space-y-7">
           {room.status === 'drawn' && current?.assignedTo && (
-            <section className="overflow-hidden rounded-[1.75rem] border border-[#e7c9bd] bg-[#fff9f5] shadow-lg shadow-[#8c5f4b]/8">
+            <section className="overflow-hidden border-2 border-[#a92d27] bg-[#fffdf9] shadow-[6px_6px_0_#a92d27]">
               <div className="border-b border-[#eedbd3] bg-[#f6e2da] px-6 py-4">
                 <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.17em] text-[#a44234]">
                   <LockIcon className="size-4" /> Only you can see this
@@ -133,7 +126,7 @@ export default function RoomExperience({
               </div>
               <div className="p-6 sm:p-8">
                 <p className="text-sm font-semibold text-[#7b756f]">You’re giving to</p>
-                <h2 className="font-display mt-1 text-4xl font-semibold text-[#c74332]">
+                <h2 className="mt-1 font-display text-4xl font-normal text-[#a92d27]">
                   {current.assignedTo.displayName}
                 </h2>
                 <div className="mt-7 grid gap-4 sm:grid-cols-3">
@@ -142,7 +135,7 @@ export default function RoomExperience({
                     ['Favorites', current.assignedTo.favorites],
                     ['Best to avoid', current.assignedTo.avoid],
                   ].map(([label, value]) => (
-                    <div className="rounded-2xl border border-[#ead8ce] bg-white p-4" key={label}>
+                    <div className="border border-[#b8ada3] bg-white p-4" key={label}>
                       <h3 className="text-xs font-bold uppercase tracking-wider text-[#9c4a3c]">
                         {label}
                       </h3>
@@ -156,12 +149,12 @@ export default function RoomExperience({
             </section>
           )}
 
-          <section className="rounded-[1.75rem] border border-[#ded1be] bg-white/75 p-6 sm:p-8">
+          <section className="border-2 border-[#9f958b] bg-[#fffdf9] p-6 sm:p-8">
             <div className="mb-6">
-              <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#c74332]">
+              <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#a92d27]">
                 Your profile
               </p>
-              <h2 className="font-display mt-2 text-3xl font-semibold">
+              <h2 className="mt-2 font-display text-3xl font-normal">
                 Help your Santa choose well
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#718077]">
@@ -236,7 +229,7 @@ export default function RoomExperience({
                 </div>
               </form>
             ) : (
-              <p className="rounded-2xl bg-[#f6e8e1] p-4 text-sm text-[#8d4034]">
+              <p className="border-l-4 border-[#a92d27] bg-[#f6e8e1] p-4 text-sm text-[#8d4034]">
                 Your participant profile could not be loaded.
               </p>
             )}
@@ -244,51 +237,44 @@ export default function RoomExperience({
         </div>
 
         <aside className="space-y-7">
-          <section className="rounded-[1.75rem] border border-[#ded1be] bg-[#efe5d6] p-6">
+          <section className="border-2 border-[#a92d27] bg-[#faeeeb] p-6">
             <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#9d4b3c]">
               Invite your people
             </p>
-            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white/75 p-3">
-              <code className="flex-1 text-center text-lg font-bold tracking-[0.18em] text-[#18392f]">
+            <div className="mt-4 border border-[#a92d27] bg-[#fffdf9] p-4">
+              <code className="block text-center text-lg font-bold tracking-[0.18em] text-[#241e1b]">
                 {room.code}
               </code>
-              <button
-                className="rounded-xl bg-[#18392f] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#275346]"
-                onClick={copyCode}
-                type="button"
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </button>
             </div>
             <p className="mt-3 text-xs leading-5 text-[#768078]">
               Share this code privately. New members can join until names are drawn.
             </p>
           </section>
 
-          <section className="rounded-[1.75rem] border border-[#ded1be] bg-white/70 p-6">
+          <section className="border-2 border-[#9f958b] bg-[#fffdf9] p-6">
             <div className="mb-5 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#c74332]">
+                <p className="text-xs font-bold uppercase tracking-[0.17em] text-[#a92d27]">
                   The group
                 </p>
-                <h2 className="font-display mt-1 text-2xl font-semibold">
+                <h2 className="mt-1 font-display text-2xl font-normal">
                   {participants.length} people
                 </h2>
               </div>
-              <UsersIcon className="size-6 text-[#c74332]" />
+              <UsersIcon className="size-6 text-[#a92d27]" />
             </div>
             <ul className="divide-y divide-[#e8ddcd]">
               {participants.map((participant) => (
                 <li className="flex items-center justify-between gap-4 py-3" key={participant.id}>
-                  <span className="font-semibold text-[#315348]">
+                  <span className="font-semibold text-[#3c3430]">
                     {participant.displayName}
                     {participant.isCurrent && (
                       <span className="ml-2 text-xs font-medium text-[#8b948e]">You</span>
                     )}
                   </span>
                   <span
-                    className={`size-2.5 rounded-full ${
-                      participant.hasWishes ? 'bg-[#4f9870]' : 'bg-[#d5c5b0]'
+                    className={`size-2.5 ${
+                      participant.hasWishes ? 'bg-[#a92d27]' : 'bg-[#d5c5b0]'
                     }`}
                     title={participant.hasWishes ? 'Wishlist ready' : 'Wishlist not started'}
                   />
@@ -298,16 +284,16 @@ export default function RoomExperience({
           </section>
 
           {room.isOwner && room.status === 'open' && (
-            <section className="rounded-[1.75rem] bg-[#c74332] p-6 text-white">
+            <section className="border-2 border-[#a92d27] bg-[#a92d27] p-6 text-white shadow-[6px_6px_0_#241e1b]">
               <SparkleIcon className="size-7 text-[#ffd2c5]" />
-              <h2 className="font-display mt-4 text-3xl font-semibold">Ready for the draw?</h2>
+              <h2 className="mt-4 font-display text-3xl font-normal">Ready for the draw?</h2>
               <p className="mt-2 text-sm leading-6 text-[#ffe3dc]">
                 Once drawn, new people can’t join. Everyone will privately see their own match.
               </p>
               <form action={drawNames} className="mt-5">
                 <input name="roomID" type="hidden" value={room.id} />
                 <button
-                  className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3.5 text-sm font-bold text-[#a83b2d] transition hover:bg-[#fff4ef] disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 border border-white bg-white px-5 py-3.5 text-sm font-bold text-[#a92d27] transition hover:bg-[#241e1b] hover:text-white disabled:opacity-60"
                   disabled={drawing || participants.length < 2}
                   type="submit"
                 >
@@ -328,9 +314,9 @@ export default function RoomExperience({
           )}
 
           {room.status === 'drawn' && !current?.assignedTo && (
-            <section className="rounded-[1.75rem] border border-[#e5c9bd] bg-[#fff5f0] p-6">
-              <LockIcon className="size-6 text-[#c74332]" />
-              <h2 className="font-display mt-3 text-2xl font-semibold">Your match is sealed</h2>
+            <section className="border-2 border-[#a92d27] bg-[#fff5f0] p-6">
+              <LockIcon className="size-6 text-[#a92d27]" />
+              <h2 className="mt-3 font-display text-2xl font-normal">Your match is sealed</h2>
               <p className="mt-2 text-sm leading-6 text-[#786f68]">
                 Refresh the page to reveal your private assignment.
               </p>

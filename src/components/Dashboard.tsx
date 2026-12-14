@@ -42,14 +42,14 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
   }, [createState.roomID, joinState.roomID, router])
 
   return (
-    <main className="min-h-screen bg-[#f7f1e7] text-[#18392f]">
-      <header className="border-b border-[#ded1be] bg-[#f7f1e7]/90">
+    <main className="paper-grid min-h-screen bg-[#f6f1e8] text-[#241e1b]">
+      <header className="border-b-2 border-[#a92d27] bg-[#fffdf9]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
           <Link className="flex items-center gap-3" href="/">
-            <span className="grid size-10 place-items-center rounded-full bg-[#c74332] text-white">
+            <span className="grid size-9 place-items-center bg-[#a92d27] text-white">
               <GiftIcon className="size-5" />
             </span>
-            <span className="font-display text-2xl font-semibold">Mistle</span>
+            <span className="font-display text-3xl font-normal">Mistle</span>
           </Link>
           <form
             action={async () => {
@@ -58,7 +58,7 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
             }}
           >
             <button
-              className="text-sm font-bold text-[#61756b] transition hover:text-[#c74332]"
+              className="border-b border-[#241e1b] pb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#241e1b] transition hover:text-[#a92d27]"
               type="submit"
             >
               Sign out
@@ -70,14 +70,14 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
       <div className="mx-auto max-w-7xl px-6 py-10 lg:px-10 lg:py-14">
         <div className="mb-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#c74332]">
+            <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#a92d27]">
               <SparkleIcon className="size-4" /> Your exchanges
             </p>
-            <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
+            <h1 className="font-display text-4xl font-normal tracking-tight sm:text-5xl">
               Good to see you, {name.split(' ')[0]}.
             </h1>
           </div>
-          <p className="max-w-sm leading-7 text-[#65786f]">
+          <p className="max-w-sm border-l-2 border-[#a92d27] pl-4 leading-7 text-[#665e58]">
             Create a new tradition or use an invite code to join your people.
           </p>
         </div>
@@ -85,16 +85,16 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
         <div className="grid gap-6 lg:grid-cols-2">
           <form
             action={createRoom}
-            className="rounded-[1.75rem] bg-[#18392f] p-6 text-white shadow-xl shadow-[#18392f]/10 sm:p-8"
+            className="border-2 border-[#a92d27] bg-[#a92d27] p-6 text-white shadow-[7px_7px_0_#241e1b] sm:p-8"
           >
             <div className="mb-7 flex items-start justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#efb8a7]">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/75">
                   Host an exchange
                 </p>
-                <h2 className="font-display mt-2 text-3xl font-semibold">Create a room</h2>
+                <h2 className="mt-2 font-display text-3xl font-normal">Create a room</h2>
               </div>
-              <GiftIcon className="size-7 text-[#efb8a7]" />
+              <GiftIcon className="size-7 text-white" />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="sm:col-span-2">
@@ -137,7 +137,7 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
               </p>
             )}
             <button
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#c74332] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#db513f] disabled:opacity-60"
+              className="mt-5 flex w-full items-center justify-center gap-2 border border-white bg-white px-5 py-3.5 text-sm font-bold text-[#a92d27] transition hover:bg-[#241e1b] hover:text-white disabled:opacity-60"
               disabled={creating}
               type="submit"
             >
@@ -146,18 +146,15 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
             </button>
           </form>
 
-          <form
-            action={joinRoom}
-            className="rounded-[1.75rem] border border-[#ddcfbc] bg-white/75 p-6 shadow-xl shadow-[#6f5a3c]/5 sm:p-8"
-          >
+          <form action={joinRoom} className="border-2 border-[#a92d27] bg-[#fffdf9] p-6 sm:p-8">
             <div className="mb-7 flex items-start justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#c74332]">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#a92d27]">
                   Have an invite?
                 </p>
-                <h2 className="font-display mt-2 text-3xl font-semibold">Join a room</h2>
+                <h2 className="mt-2 font-display text-3xl font-normal">Join a room</h2>
               </div>
-              <UsersIcon className="size-7 text-[#c74332]" />
+              <UsersIcon className="size-7 text-[#a92d27]" />
             </div>
             <div className="space-y-4">
               <label className="block">
@@ -196,31 +193,31 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
 
         <section className="mt-14">
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="font-display text-2xl font-semibold">Your rooms</h2>
+            <h2 className="font-display text-2xl font-normal">Your rooms</h2>
             <span className="text-sm font-semibold text-[#7d887f]">{rooms.length} total</span>
           </div>
           {rooms.length ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {rooms.map((room) => (
                 <Link
-                  className="group rounded-3xl border border-[#ded1be] bg-white/70 p-5 transition hover:-translate-y-1 hover:border-[#c74332]/40 hover:shadow-xl hover:shadow-[#735d3d]/8"
+                  className="group border border-[#9f958b] bg-[#fffdf9] p-5 transition hover:-translate-y-1 hover:border-[#a92d27] hover:shadow-[5px_5px_0_#a92d27]"
                   href={`/room/${room.id}`}
                   key={room.id}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
+                      className={`border-l-2 px-2 py-1 text-[10px] font-bold uppercase tracking-wider ${
                         room.status === 'drawn'
-                          ? 'bg-[#dcebe2] text-[#256047]'
-                          : 'bg-[#f6e4dc] text-[#a34234]'
+                          ? 'border-[#6e756f] bg-[#efeee9] text-[#3f4742]'
+                          : 'border-[#a92d27] bg-[#faeeeb] text-[#85241f]'
                       }`}
                     >
                       {room.status === 'drawn' ? 'Names drawn' : 'Collecting wishes'}
                     </span>
-                    <ArrowIcon className="size-5 text-[#9a9f98] transition group-hover:translate-x-1 group-hover:text-[#c74332]" />
+                    <ArrowIcon className="size-5 text-[#8a817a] transition group-hover:translate-x-1 group-hover:text-[#a92d27]" />
                   </div>
-                  <h3 className="font-display mt-5 text-2xl font-semibold">{room.name}</h3>
-                  <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold text-[#6a7b72]">
+                  <h3 className="mt-5 font-display text-2xl font-normal">{room.name}</h3>
+                  <div className="mt-5 flex flex-wrap gap-4 border-t border-[#d3c9bf] pt-4 text-sm font-semibold text-[#665e58]">
                     <span className="flex items-center gap-2">
                       <UsersIcon className="size-4" /> {room.memberCount}
                     </span>
@@ -232,9 +229,9 @@ export default function Dashboard({ name, rooms }: { name: string; rooms: RoomSu
               ))}
             </div>
           ) : (
-            <div className="rounded-3xl border border-dashed border-[#cdbda6] px-6 py-12 text-center">
-              <GiftIcon className="mx-auto size-8 text-[#c74332]" />
-              <p className="font-display mt-4 text-xl font-semibold">
+            <div className="border border-dashed border-[#a92d27] bg-[#fffdf9] px-6 py-12 text-center">
+              <GiftIcon className="mx-auto size-8 text-[#a92d27]" />
+              <p className="mt-4 font-display text-xl font-normal">
                 Your first exchange starts here
               </p>
               <p className="mt-2 text-sm text-[#708077]">
