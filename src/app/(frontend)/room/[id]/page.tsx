@@ -87,7 +87,9 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
       id: person.id,
       displayName: person.displayName,
       isCurrent: person === me,
-      hasWishes: Boolean(person.wishes || person.favorites || person.giftLinks?.length),
+      hasWishes: Boolean(
+        person.wishes || person.favorites || person.avoid || person.giftLinks?.length,
+      ),
       assignedTo:
         person === me && target
           ? { ...giftNotes(target, notes), displayName: target.displayName }

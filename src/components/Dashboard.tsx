@@ -63,7 +63,7 @@ export default function Dashboard({
   }, [signedIn, intent])
 
   const buttons = (
-    <div className="arrive flex flex-wrap justify-center gap-3 [animation-delay:170ms] md:justify-start lg:gap-4">
+    <div className="arrive flex flex-wrap justify-center gap-3 [animation-delay:170ms] max-[350px]:grid max-[350px]:grid-cols-1 md:justify-start lg:gap-4">
       <button className="primary-button" onClick={() => setIntent('create')}>
         <GiftIcon className="size-5" /> Create a room
       </button>
@@ -91,7 +91,7 @@ export default function Dashboard({
           </button>
         ) : (
           <>
-            <a className="ink-link" href="#how-it-works">
+            <a className="ink-link hidden min-[460px]:block" href="#how-it-works">
               How it works
             </a>
             <a className="ink-link hidden sm:block" href="#faq">
@@ -141,7 +141,7 @@ export default function Dashboard({
                     <button
                       key={action}
                       onClick={() => setIntent(action)}
-                      className="group flex items-center gap-5 py-7 text-left not-first:border-dashed not-first:border-cherry/40 max-md:not-first:border-t md:gap-6 md:px-6 md:py-4 md:not-first:border-l lg:px-10"
+                      className="group flex items-center gap-5 py-7 text-left not-first:border-dashed not-first:border-cherry/40 max-md:not-first:border-t md:flex-col md:px-6 md:py-4 md:text-center md:not-first:border-l lg:flex-row lg:gap-6 lg:px-8 lg:text-left"
                     >
                       <Image
                         src={host ? '/present.webp' : '/invite.webp'}
@@ -151,7 +151,7 @@ export default function Dashboard({
                         className="w-[27%] shrink-0 transition-transform duration-300 group-hover:-translate-y-1 group-hover:-rotate-6"
                       />
                       <span>
-                        <span className="flex items-center gap-2 font-display text-2xl font-medium tracking-tight text-cherry sm:text-3xl lg:text-[34px]">
+                        <span className="flex items-center gap-2 font-display text-2xl font-medium tracking-tight text-cherry sm:text-3xl md:justify-center lg:justify-start xl:text-[34px]">
                           {host ? 'Create a room' : 'Join a room'}
                           <ArrowIcon className="size-5 shrink-0 transition-transform group-hover:translate-x-1" />
                         </span>
@@ -169,7 +169,7 @@ export default function Dashboard({
           </div>
         ) : (
           <>
-            <section className="page-width grid items-center gap-10 pt-12 pb-14 text-center md:grid-cols-[51%_49%] md:gap-0 md:pt-[clamp(3rem,4.6vw,4.8rem)] md:pb-[clamp(3.8rem,5.6vw,6rem)] md:text-left">
+            <section className="page-width grid items-center gap-7 pt-9 pb-12 text-center sm:gap-10 sm:pt-12 md:grid-cols-[51%_49%] md:gap-0 md:pt-[clamp(3rem,4.6vw,4.8rem)] md:pb-[clamp(3.8rem,5.6vw,6rem)] md:text-left">
               <div>
                 <h1 className="arrive font-display text-[min(14.1vw,5.7rem)] leading-[1.02] font-medium tracking-[-.045em] md:text-[min(7.5vw,6.55rem)]">
                   Secret Santa,
@@ -192,7 +192,7 @@ export default function Dashboard({
                     </span>
                   </em>
                 </h1>
-                <p className="arrive mx-auto mt-8 mb-7 max-w-[26em] text-[17px] leading-[1.55] text-muted [animation-delay:90ms] md:mx-0 md:max-w-[94%] lg:mt-10 lg:mb-9 lg:max-w-[23em] lg:text-[20px]">
+                <p className="arrive mx-auto mt-6 mb-6 max-w-[26em] text-[17px] leading-[1.55] text-pretty text-muted [animation-delay:90ms] sm:mt-8 sm:mb-7 md:mx-0 md:max-w-[94%] lg:mt-10 lg:mb-9 lg:max-w-[23em] lg:text-[20px]">
                   Bring your people together, share wishlists, and draw names in secret. We’ll keep
                   the surprise.
                 </p>
@@ -214,7 +214,7 @@ export default function Dashboard({
               invite={invite}
             />
           ) : (
-            <AuthPanel intent={intent} />
+            <AuthPanel intent={intent} invited={!!invite} />
           )}
         </Panel>
       )}
@@ -245,7 +245,7 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
                 key={option}
                 aria-pressed={option === filter}
                 onClick={() => setFilter(option)}
-                className="border-b-2 border-transparent pb-1 transition-colors hover:text-cherry aria-pressed:border-cherry aria-pressed:text-cherry"
+                className="min-h-10 border-b-2 border-transparent transition-colors hover:text-cherry aria-pressed:border-cherry aria-pressed:text-cherry"
               >
                 {option}
               </button>
@@ -267,12 +267,14 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
                   width={940}
                   height={314}
                   alt=""
-                  className="hidden w-40 transition-transform duration-300 group-hover:-rotate-6 sm:block"
+                  className="hidden h-auto w-36 shrink-0 transition-transform duration-300 group-hover:-rotate-3 sm:block lg:w-48"
                 />
                 <div className="min-w-0 grow">
-                  <p className="caption">
-                    {room.isOwner ? 'Hosting' : 'Joined'} ·{' '}
-                    {drawn ? 'Names drawn' : 'Collecting wishes'}{' '}
+                  <p className="caption flex flex-wrap gap-x-2 gap-y-1">
+                    <span>
+                      {room.isOwner ? 'Hosting' : 'Joined'} ·{' '}
+                      {drawn ? 'Names drawn' : 'Collecting wishes'}{' '}
+                    </span>
                     {room.date && <Countdown date={room.date} />}
                   </p>
                   <h3 className="mt-1.5 font-display text-[28px] leading-tight tracking-tight wrap-anywhere sm:text-4xl">
@@ -305,7 +307,7 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
                   </div>
                 </div>
                 <span className="flex shrink-0 items-center gap-3 font-semibold text-cherry">
-                  <span className="hidden md:block">{drawn ? 'View match' : 'Open room'}</span>
+                  <span className="hidden md:block">Open room</span>
                   <ArrowIcon className="size-6 transition-transform group-hover:translate-x-1" />
                 </span>
               </Link>
@@ -346,12 +348,12 @@ function RoomForm({
         }
       >
         {create
-          ? 'You’ll get a code to share with your group.'
+          ? 'Only the name is required. You can edit the details later.'
           : invite
             ? 'Your invitation is ready. Confirm your name to join.'
             : 'Enter the 10-character code from your host.'}
       </PanelHeading>
-      <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+      <form onSubmit={onSubmit} aria-busy={busy} className="mt-6 grid grid-cols-1 gap-4">
         {create ? (
           <RoomFields />
         ) : (
@@ -367,6 +369,14 @@ function RoomForm({
                 minLength={10}
                 maxLength={10}
                 autoCapitalize="characters"
+                onPaste={(event) => {
+                  const text = event.clipboardData.getData('text').trim()
+                  const code = /(?:^|#join=)([a-f0-9]{10})$/i.exec(text)?.[1]
+                  if (code) {
+                    event.preventDefault()
+                    event.currentTarget.value = code.toUpperCase()
+                  }
+                }}
                 placeholder="A1B2C3D4E5"
                 required
               />

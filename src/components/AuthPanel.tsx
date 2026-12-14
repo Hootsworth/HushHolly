@@ -8,12 +8,22 @@ import { PanelHeading } from './Panel'
 import ChristmasLoader from './ChristmasLoader'
 import { useFormAction } from './useFormAction'
 
-export default function AuthPanel({ intent }: { intent: 'create' | 'join' | 'login' }) {
+export default function AuthPanel({
+  intent,
+  invited,
+}: {
+  intent: 'create' | 'join' | 'login'
+  invited: boolean
+}) {
   const [register, setRegister] = useState(intent !== 'login')
+  const [email, setEmail] = useState('')
   return (
     <AccountForm
       key={String(register)}
       register={register}
+      email={email}
+      setEmail={setEmail}
+      invited={invited}
       switchForm={() => setRegister(!register)}
       intent={intent}
     />
@@ -22,10 +32,16 @@ export default function AuthPanel({ intent }: { intent: 'create' | 'join' | 'log
 
 function AccountForm({
   register,
+  invited,
+  email,
+  setEmail,
   switchForm,
   intent,
 }: {
   register: boolean
+  invited: boolean
+  email: string
+  setEmail: (value: string) => void
   switchForm: () => void
   intent: string
 }) {
@@ -52,13 +68,15 @@ function AccountForm({
           )
         }
       >
-        {intent === 'login'
-          ? register
-            ? 'Start your first gift exchange.'
-            : 'Sign in to see your Secret Santa rooms.'
-          : `${register ? 'Sign up' : 'Sign in'} to ${intent === 'create' ? 'host your gift exchange' : 'enter your invite code'}.`}
+        {invited
+          ? `Your invite code is ready. ${register ? 'Sign up' : 'Sign in'} to join the room.`
+          : intent === 'login'
+            ? register
+              ? 'Start your first gift exchange.'
+              : 'Sign in to see your Secret Santa rooms.'
+            : `${register ? 'Sign up' : 'Sign in'} to ${intent === 'create' ? 'host your gift exchange' : 'enter your invite code'}.`}
       </PanelHeading>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+      <form onSubmit={onSubmit} aria-busy={busy} className="mt-6 space-y-4">
         {register && (
           <label className="block">
             <span className="form-label">Your name</span>
@@ -77,6 +95,9 @@ function AccountForm({
           <span className="form-label">Email</span>
           <input
             autoComplete="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            maxLength={200}
             className="field"
             name="email"
             type="email"
@@ -94,6 +115,7 @@ function AccountForm({
             className="field pr-16"
             name="password"
             minLength={register ? 8 : undefined}
+            maxLength={200}
             type={visible ? 'text' : 'password'}
             placeholder={register ? 'At least 8 characters' : 'Your password'}
             required
@@ -125,7 +147,11 @@ function AccountForm({
       </form>
       <p className="mt-5 text-center text-sm text-muted">
         {register ? 'Already have an account?' : 'New to Hush Holly?'}{' '}
-        <button className="ink-link font-bold text-cherry" disabled={busy} onClick={switchForm}>
+        <button
+          className="ink-link -my-2 py-2 font-bold text-cherry"
+          disabled={busy}
+          onClick={switchForm}
+        >
           {register ? 'Sign in' : 'Sign up'}
         </button>
       </p>

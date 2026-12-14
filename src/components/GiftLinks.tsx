@@ -27,14 +27,14 @@ export function Products({ links, mail, roomID }: { links: Wish[]; mail: Mail; r
   return (
     <ul className="mt-4 divide-y divide-rule border-t border-rule">
       {links.map((item) => (
-        <li key={item.key} className="flex gap-4 py-4">
-          <Thumbnail url={item.image} />
+        <li key={item.key} className="flex gap-3 py-4 sm:gap-4">
+          <Thumbnail key={item.image} url={item.image} />
           <div className="min-w-0 grow">
             <a
               href={item.link}
               target="_blank"
               rel="noreferrer noopener"
-              className="group flex items-start justify-between gap-3 font-semibold wrap-anywhere hover:text-cherry"
+              className="group flex flex-col items-start justify-between gap-1 font-semibold wrap-anywhere hover:text-cherry min-[480px]:flex-row min-[480px]:gap-3"
             >
               <span>
                 {item.title}{' '}
@@ -44,7 +44,7 @@ export function Products({ links, mail, roomID }: { links: Wish[]; mail: Mail; r
                 <span className="shrink-0 text-cherry">${item.price.toFixed(2)}</span>
               )}
             </a>
-            <p className="text-sm text-muted">{new URL(item.link).hostname}</p>
+            <p className="text-sm wrap-anywhere text-muted">{new URL(item.link).hostname}</p>
             <ReactionRow item={item.key} value={mail.reactions[item.key]} roomID={roomID} />
           </div>
         </li>
@@ -59,19 +59,23 @@ export function LinkEditor({ initial }: { initial: Wish[] }) {
     <fieldset className="min-w-0 sm:col-span-2">
       <legend className="form-label">Wishlist links</legend>
       {items.map((item, index) => (
-        <div key={item.key} className="mb-3 grid min-w-0 gap-2 border border-rule bg-white/35 p-3">
+        <div
+          key={item.key}
+          className="mb-3 grid min-w-0 grid-cols-1 gap-2 border border-rule bg-white/35 p-3"
+        >
           <input type="hidden" name="giftKey" value={item.key} />
           <div className="flex items-center justify-between text-sm">
             <span className="caption">Gift {index + 1}</span>
             <button
               type="button"
-              className="ink-link font-semibold text-cherry"
+              className="ink-link min-h-9 font-semibold text-cherry"
+              aria-label={`Remove gift ${index + 1}`}
               onClick={() => setItems(items.filter((i) => i !== item))}
             >
               Remove
             </button>
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[410px]:grid-cols-[minmax(0,1fr)_7rem]">
             <input
               className="field"
               aria-label="Gift name"
@@ -132,7 +136,7 @@ export function LinkEditor({ initial }: { initial: Wish[] }) {
               { key: crypto.randomUUID(), title: '', link: '', image: '', price: null },
             ])
           }
-          className="border border-dashed border-cherry/50 px-4 py-2 text-sm font-semibold text-cherry transition hover:bg-cherry/5"
+          className="min-h-11 border border-dashed border-cherry/50 px-4 py-2 text-sm font-semibold text-cherry transition hover:bg-cherry/5"
         >
           + Add gift link
         </button>

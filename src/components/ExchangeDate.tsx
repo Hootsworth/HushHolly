@@ -23,7 +23,9 @@ function countdown(days: number) {
 }
 export function Countdown({ date }: { date: string }) {
   const days = useDays(date)
-  return days === null ? null : <span> · {countdown(days)}</span>
+  return days === null ? null : (
+    <span className="normal-case tracking-normal text-muted">{countdown(days)}</span>
+  )
 }
 function addReminder(date: string, name: string, id: string, advance: number) {
   const start = date.slice(0, 10).replaceAll('-', '')
@@ -44,7 +46,7 @@ function addReminder(date: string, name: string, id: string, advance: number) {
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
     'DESCRIPTION:Remember your Secret Santa gift',
-    `TRIGGER:-P${advance}D`,
+    advance ? `TRIGGER:-P${advance}D` : 'TRIGGER:PT0S',
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
@@ -65,9 +67,10 @@ export function Reminder({ date, name, id }: { date: string; name: string; id: s
   if (days === null || days < 0) return null
   const today = days === 0
   const options = [1, 3, 7].filter((n) => n <= days)
+  const selected = options.includes(advance) ? advance : 0
   return (
     <details className="group text-sm text-cherry">
-      <summary className="flex items-center gap-2 font-bold">
+      <summary className="flex min-h-10 flex-wrap items-center gap-2 font-bold">
         <CalendarIcon className="size-4" />
         {countdown(days)} <span className="border-b border-cherry/50 font-medium">Remind me</span>
       </summary>
@@ -76,9 +79,9 @@ export function Reminder({ date, name, id }: { date: string; name: string; id: s
         <div className="mt-2 flex flex-wrap items-center gap-3">
           {!today && (
             <select
-              className="field w-auto text-sm"
+              className="field w-auto"
               aria-label="Alert time"
-              value={advance}
+              value={selected}
               onChange={(e) => setAdvance(Number(e.target.value))}
             >
               {options.map((n) => (
@@ -91,7 +94,7 @@ export function Reminder({ date, name, id }: { date: string; name: string; id: s
           )}
           <button
             className="ink-link font-bold text-cherry"
-            onClick={() => addReminder(date, name, id, today ? 0 : Math.min(days, advance))}
+            onClick={() => addReminder(date, name, id, selected)}
           >
             Download calendar reminder
           </button>

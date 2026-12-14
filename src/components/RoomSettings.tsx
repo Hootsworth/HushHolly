@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { editRoomAction } from '@/app/(frontend)/actions'
 import { themes, type Theme, type Pair } from '@/lib/exchange'
-import Panel, { PanelHeading } from './Panel'
+import Panel, { PanelActions, PanelHeading } from './Panel'
 import ChristmasLoader from './ChristmasLoader'
 
 export type RoomDetails = {
@@ -40,11 +40,11 @@ export function RoomFields({ room }: { room?: RoomDetails }) {
           required
         />
       </label>
-      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-3 max-[380px]:grid-cols-1">
+      <div className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <label className="min-w-0">
           <span className="form-label">Exchange date</span>
           <input
-            className="field"
+            className="field px-2 sm:px-3.5"
             defaultValue={room?.date?.slice(0, 10)}
             name="exchangeDate"
             type="date"
@@ -85,7 +85,7 @@ export function RoomFields({ room }: { room?: RoomDetails }) {
                 height={314}
                 alt=""
                 src={`/${value}.webp`}
-                className="mb-2 w-full"
+                className="mb-2 h-auto w-full object-contain"
               />
               {label}
             </label>
@@ -111,7 +111,10 @@ export function RoomSettings({ room, people }: { room: RoomDetails; people: Pers
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button onClick={() => setOpen(true)} className="ink-link text-sm font-bold text-cherry">
+      <button
+        onClick={() => setOpen(true)}
+        className="ink-link min-h-10 text-sm font-bold text-cherry"
+      >
         Edit room{room.status === 'open' ? ' & draw rules' : ''}
       </button>
       {open && <Editor room={room} people={people} close={() => setOpen(false)} />}
@@ -166,13 +169,13 @@ function Editor({
         }
       />
       <form
-        className="mt-5 grid gap-4"
+        className="mt-5 grid grid-cols-1 gap-4"
         onSubmit={(event) => {
           event.preventDefault()
           if (!remove) void save(new FormData(event.currentTarget))
         }}
       >
-        <fieldset className="grid min-w-0 gap-4" disabled={busy || !!remove}>
+        <fieldset className="grid min-w-0 grid-cols-1 gap-4" disabled={busy || !!remove}>
           <RoomFields room={room} />
           <label>
             <span className="form-label">Group reminder</span>
@@ -189,7 +192,7 @@ function Editor({
           </label>
           {room.status === 'open' && (
             <>
-              <label className="flex items-center gap-2 text-sm font-semibold">
+              <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold">
                 <input
                   type="checkbox"
                   name="paused"
@@ -215,15 +218,19 @@ function Editor({
                     </span>
                     <button
                       type="button"
-                      className="text-cherry underline"
+                      aria-label={`Allow ${getName(a)} and ${getName(b)} to draw each other`}
+                      className="min-h-10 shrink-0 text-cherry underline"
                       onClick={() => setPairs(pairs.filter((_, j) => i !== j))}
                     >
                       Allow
                     </button>
                   </div>
                 ))}
-                {people.length < 2 ? (
-                  <p className="mt-3 text-sm italic">Invite someone to add a rule.</p>
+                {people.length < 4 ? (
+                  <p className="mt-3 text-sm italic">
+                    You’ll need at least four people to exclude a pair and still give everyone a
+                    match.
+                  </p>
                 ) : (
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto]">
                     {[first, second].map((value, i) => (
@@ -260,19 +267,26 @@ function Editor({
                 )}
               </section>
               {people.length > 1 && (
-                <details>
-                  <summary className="text-sm font-semibold text-cherry">
+                <details className="group">
+                  <summary className="flex min-h-10 items-center justify-between text-sm font-semibold text-cherry">
                     Manage participants
+                    <span
+                      aria-hidden="true"
+                      className="text-xl transition-transform group-open:rotate-45"
+                    >
+                      +
+                    </span>
                   </summary>
                   {people
                     .filter((p) => !p.isCurrent)
                     .map((p) => (
-                      <div key={p.id} className="mt-3 flex justify-between text-sm">
+                      <div key={p.id} className="flex items-center justify-between gap-4 text-sm">
                         <span>{p.displayName}</span>
                         <button
                           type="button"
                           onClick={() => setRemove(p.id)}
-                          className="font-semibold text-cherry"
+                          aria-label={`Remove ${p.displayName}`}
+                          className="min-h-10 shrink-0 font-semibold text-cherry"
                         >
                           Remove
                         </button>
@@ -284,7 +298,7 @@ function Editor({
           )}
         </fieldset>
         {remove && (
-          <div className="border border-cherry/40 bg-cherry/5 p-4 text-sm">
+          <div className="border border-cherry/40 bg-cherry/5 p-4 text-sm" role="alert">
             <p>
               Remove <strong>{getName(remove)}</strong> from the draw? Their rules will be cleared.
               They can rejoin while invitations are open. Unsaved edits will be discarded.
@@ -298,7 +312,7 @@ function Editor({
               >
                 Confirm removal
               </button>
-              <button type="button" disabled={busy} onClick={() => setRemove('')}>
+              <button autoFocus type="button" disabled={busy} onClick={() => setRemove('')}>
                 Cancel
               </button>
             </div>
@@ -310,9 +324,11 @@ function Editor({
           </p>
         )}
         {!remove && (
-          <button className="primary-button" disabled={busy}>
-            {busy ? <ChristmasLoader label="Saving…" /> : 'Save changes'}
-          </button>
+          <PanelActions>
+            <button className="primary-button w-full" disabled={busy}>
+              {busy ? <ChristmasLoader label="Saving…" /> : 'Save changes'}
+            </button>
+          </PanelActions>
         )}
       </form>
     </Panel>

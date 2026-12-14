@@ -48,21 +48,37 @@ export default function Invitation({
     }
   }
   return (
-    <section className="border-y border-dashed border-cherry/50 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="border-y border-dashed border-cherry/50 py-4 text-center">
+      <div className="grid justify-items-center gap-2">
         <div>
           <h2 className="caption">Invite code</h2>
-          <code className="block text-lg font-bold tracking-wider select-all">{code}</code>
+          <code className="mt-1 block font-mono text-2xl font-bold tracking-[.14em] select-all sm:text-[26px]">
+            {code}
+          </code>
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-cherry">
-          <button className="ink-link" onClick={() => share('code')}>
-            Copy code
-          </button>
-          <button className="ink-link" onClick={() => share('link')}>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm font-bold text-cherry">
+          <button
+            className="flex min-h-10 items-center gap-1.5 rounded border border-cherry/35 px-3 hover:bg-cherry/5"
+            onClick={() => share('link')}
+          >
+            <svg
+              aria-hidden="true"
+              className="size-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2" />
+            </svg>
             Copy link
           </button>
+          <button className="ink-link min-h-10" onClick={() => share('code')}>
+            Copy code
+          </button>
           {canShare && (
-            <button className="ink-link flex items-center" onClick={() => share('share')}>
+            <button className="ink-link flex min-h-10 items-center" onClick={() => share('share')}>
               Share <ArrowIcon className="size-4 -rotate-45" />
             </button>
           )}

@@ -5,7 +5,16 @@ import type { ActionState } from '@/app/(frontend)/actions'
 export function useFormAction(
   action: (state: ActionState, data: FormData) => Promise<ActionState>,
 ) {
-  const [state, dispatch, pending] = useActionState(action, { success: false, message: '' })
+  const [state, dispatch, pending] = useActionState(
+    async (previous: ActionState, data: FormData) => {
+      try {
+        return await action(previous, data)
+      } catch {
+        return { success: false, message: 'Connection lost. Check your connection and try again.' }
+      }
+    },
+    { success: false, message: '' } as ActionState,
+  )
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending || state.success) return

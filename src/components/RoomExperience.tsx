@@ -40,14 +40,14 @@ export default function RoomExperience({
 
   return (
     <div data-theme={room.theme} className="page-width pb-18 wrap-anywhere">
-      <section className="arrive grid items-center gap-7 border-b border-cherry/35 py-8 sm:py-11 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
+      <section className="arrive grid grid-cols-1 items-center gap-5 border-b border-cherry/35 py-7 sm:gap-7 sm:py-11 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
         <div>
           <p className="caption flex items-center gap-2">
             <span className="size-2 rotate-45 bg-cherry" />
             {drawn ? 'Names drawn' : 'Collecting wishes'}
             {room.isOwner && ' · You’re hosting'}
           </p>
-          <h1 className="mt-3 font-display text-5xl leading-[1.05] font-medium tracking-[-.05em] sm:text-6xl lg:text-[66px]">
+          <h1 className="mt-3 font-display text-[clamp(2.5rem,11vw,3rem)] leading-[1.05] font-medium tracking-[-.05em] text-balance sm:text-6xl lg:text-[66px]">
             {room.name}
           </h1>
           <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-[15px] font-medium">
@@ -64,17 +64,20 @@ export default function RoomExperience({
               <GiftIcon className="size-4.5 text-cherry" />
               {room.budget !== null ? `$${room.budget} budget` : 'No budget set'}
             </span>
-            <span className="flex items-center gap-2">
+            <a
+              href="#group"
+              className="flex items-center gap-2 underline decoration-cherry/40 underline-offset-4 hover:text-cherry"
+            >
               <UsersIcon className="size-4.5 text-cherry" />
               {participants.length} {participants.length === 1 ? 'person' : 'people'}
-            </span>
+            </a>
           </div>
           {room.message && (
             <p className="mt-6 border-l-2 border-cherry/40 pl-4 text-lg leading-relaxed whitespace-pre-wrap text-muted">
               {room.message}
             </p>
           )}
-          <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-3">
+          <div className="mt-3 flex flex-wrap items-start gap-x-6 empty:hidden">
             {room.date && <Reminder date={room.date} name={room.name} id={room.id} />}
             {room.isOwner && <RoomSettings room={room} people={participants} />}
           </div>
@@ -84,12 +87,12 @@ export default function RoomExperience({
             </div>
           )}
         </div>
-        <div className="grid gap-4">
+        <div className="mx-auto grid w-full max-w-112 grid-cols-1 gap-4">
           <Image
             width={940}
             height={314}
             src={`/${room.theme}.webp`}
-            className="mx-auto w-full max-w-112"
+            className="mx-auto h-auto w-full max-w-80 object-contain lg:max-w-none"
             loading="eager"
             alt=""
           />
@@ -105,7 +108,7 @@ export default function RoomExperience({
           )}
         </div>
       </section>
-      <div className="arrive mt-8 grid gap-12 [animation-delay:90ms] sm:mt-11 lg:grid-cols-[1.5fr_1fr]">
+      <div className="arrive mt-8 grid grid-cols-1 gap-12 [animation-delay:90ms] sm:mt-11 lg:grid-cols-[1.5fr_1fr]">
         {current?.preferences ? (
           <div className="min-w-0">
             {drawn && <Questions questions={current.preferences.mail.questions} roomID={room.id} />}
@@ -120,11 +123,11 @@ export default function RoomExperience({
         ) : (
           <p>Your participant profile could not be loaded. Try refreshing the group.</p>
         )}
-        <aside className="lg:border-l lg:border-rule lg:pl-10">
+        <aside id="group" tabIndex={-1} className="scroll-mt-6 lg:border-l lg:border-rule lg:pl-10">
           <div className="flex items-center justify-between gap-4">
             <h2 className="panel-title">The group</h2>
             <button
-              className="ink-link flex items-center gap-1.5 text-sm font-semibold text-cherry"
+              className="ink-link flex min-h-10 shrink-0 items-center gap-1.5 text-sm font-semibold text-cherry"
               onClick={refresh}
               disabled={refreshing}
             >
@@ -156,7 +159,7 @@ export default function RoomExperience({
             aria-label="Wishlists started"
             className="mt-2 block h-1.5 w-full overflow-hidden bg-rule/60 text-cherry accent-cherry [&::-moz-progress-bar]:bg-cherry [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-cherry [&::-webkit-progress-value]:transition-[width]"
           />
-          <ul className="mt-3 divide-y divide-rule border-b border-rule">
+          <ul className="mt-3 max-h-[22rem] divide-y divide-rule overflow-y-auto border-b border-rule">
             {participants.map((p) => (
               <li key={p.id} className="flex items-center gap-3 py-4">
                 <span
@@ -197,7 +200,12 @@ export default function RoomExperience({
           </ul>
           {!drawn &&
             (room.isOwner ? (
-              <Draw roomID={room.id} count={participants.length} />
+              <Draw
+                roomID={room.id}
+                count={participants.length}
+                ready={ready}
+                paused={room.paused}
+              />
             ) : (
               <p className="mt-6 leading-relaxed text-muted">
                 Your host will draw names once everyone has joined. Refresh the group to check for
@@ -210,7 +218,17 @@ export default function RoomExperience({
   )
 }
 
-function Draw({ roomID, count }: { roomID: string; count: number }) {
+function Draw({
+  roomID,
+  count,
+  ready,
+  paused,
+}: {
+  roomID: string
+  count: number
+  ready: number
+  paused: boolean
+}) {
   const router = useRouter()
   const [confirm, setConfirm] = useState(false)
   const { state, busy, onSubmit } = useFormAction(drawNamesAction)
@@ -223,7 +241,9 @@ function Draw({ roomID, count }: { roomID: string; count: number }) {
       <h3 className="font-display text-[26px] tracking-tight">Ready for the draw?</h3>
       <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
         {count < 2
-          ? 'Share your code with at least one more person, then refresh the group.'
+          ? paused
+            ? 'Reopen invitations in room settings to add another person.'
+            : 'Share your invite link with at least one more person, then refresh the group.'
           : 'Make sure everyone has joined. You can only draw names once.'}
       </p>
       <button
@@ -251,10 +271,18 @@ function Draw({ roomID, count }: { roomID: string; count: number }) {
                   </>
                 }
               >
-                All {count} people will get a private match. Nobody else can join after this, and
-                the draw can’t be undone.
+                {count === 2
+                  ? 'With two people, you’ll draw each other.'
+                  : `All ${count} people will get a private match.`}{' '}
+                This closes invitations and can’t be undone.
               </PanelHeading>
               <form onSubmit={onSubmit} className="mt-6 grid gap-4 text-center">
+                {ready < count && (
+                  <p className="rounded-sm bg-cherry/5 p-3 text-sm text-muted">
+                    {count - ready} {count - ready === 1 ? 'person hasn’t' : 'people haven’t'}{' '}
+                    started a wishlist yet. They can still add ideas after the draw.
+                  </p>
+                )}
                 <input name="roomID" type="hidden" value={roomID} />
                 <input name="count" type="hidden" value={count} />
                 <button className="primary-button w-full">
@@ -302,24 +330,24 @@ function Match({
   }, [])
 
   return (
-    <div className="flex items-center justify-center gap-4 bg-cherry bg-[url('/paper.svg')] p-6 text-paper outline outline-offset-[-7px] outline-paper/55 sm:gap-6">
+    <div className="flex items-center justify-center gap-4 bg-cherry bg-[url('/paper.svg')] p-5 text-paper outline outline-offset-[-7px] outline-paper/55 sm:gap-5 sm:p-6">
       <Image
         width={120}
         height={120}
         src="/present.webp"
         alt=""
-        className="w-[24%] max-w-22 brightness-0! invert!"
+        className="h-auto w-[21%] max-w-22 shrink-0 brightness-0! invert!"
       />
       <div>
-        <p className="caption flex items-center gap-1.5 text-paper">
+        <p className="caption flex items-center gap-1.5 tracking-[.08em] text-paper max-[370px]:text-[10px]">
           <LockIcon className="size-4 shrink-0" />
           For your eyes only
         </p>
-        <h2 className="my-2 font-display text-3xl leading-tight tracking-tight">
+        <h2 className="mt-2 font-display text-[26px] leading-tight tracking-tight text-balance sm:text-3xl">
           Your secret match
         </h2>
         <button
-          className="mt-1 flex items-center gap-2 border-b border-paper py-1 text-sm font-bold transition-transform hover:translate-x-1 focus-visible:outline-paper"
+          className="mt-1 flex min-h-10 items-center gap-2 border-b border-paper py-1 text-sm font-bold transition-transform hover:translate-x-1 focus-visible:outline-paper"
           onClick={() => (match ? setRevealed(true) : refresh())}
           disabled={refreshing}
           aria-haspopup={match ? 'dialog' : undefined}

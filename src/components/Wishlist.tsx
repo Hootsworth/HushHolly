@@ -7,7 +7,7 @@ import { updatePreferencesAction } from '@/app/(frontend)/actions'
 import { useFormAction } from './useFormAction'
 import ChristmasLoader from './ChristmasLoader'
 import { ArrowIcon, LockIcon } from './Icons'
-import Panel, { PanelHeading } from './Panel'
+import Panel, { PanelActions, PanelHeading } from './Panel'
 
 import { Products, LinkEditor } from './GiftLinks'
 import { ReactionRow } from './SantaMail'
@@ -67,13 +67,10 @@ export default function Wishlist({ profile }: { profile: Profile }) {
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const { preferences, displayName } = profile
-  const started = Boolean(
-    preferences.links.length ||
-    preferences.wishes ||
-    preferences.favorites ||
-    preferences.avoid ||
-    preferences.deliveryNotes,
+  const hasIdeas = Boolean(
+    preferences.links.length || preferences.wishes || preferences.favorites || preferences.avoid,
   )
+  const started = hasIdeas || Boolean(preferences.deliveryNotes)
   useEffect(() => {
     if (!saved) return
     const timer = setTimeout(() => setSaved(false), 3500)
@@ -91,16 +88,16 @@ export default function Wishlist({ profile }: { profile: Profile }) {
         )}
         {started && (
           <button
-            className="ink-link flex items-center gap-1 text-sm font-bold text-cherry"
+            className="ink-link flex min-h-10 items-center gap-1 text-sm font-bold text-cherry"
             onClick={() => setEditing(true)}
           >
             Edit wishlist <ArrowIcon className="size-4" />
           </button>
         )}
       </div>
-      <div className="relative border border-rule bg-white/45 px-6 py-7 shadow-[4px_4px_0_var(--color-paper),5px_5px_0_var(--color-rule)] sm:px-9 sm:py-9">
+      <div className="relative border border-rule bg-white/45 px-4 py-7 shadow-[4px_4px_0_var(--color-paper),5px_5px_0_var(--color-rule)] min-[380px]:px-6 sm:px-9 sm:py-9">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <p className="font-display text-[34px] leading-tight tracking-tight text-cherry italic sm:text-[42px]">
+          <p className="font-display text-[clamp(1.75rem,8.8vw,2.125rem)] leading-tight tracking-tight text-cherry italic sm:text-[42px]">
             Dear Santa,
           </p>
           <Image
@@ -108,12 +105,18 @@ export default function Wishlist({ profile }: { profile: Profile }) {
             alt=""
             width={104}
             height={104}
-            className="-my-4 w-18 rotate-6 transition-transform duration-300 hover:rotate-0 sm:w-24"
+            className="-my-4 h-auto w-[24%] max-w-24 rotate-6 transition-transform duration-300 hover:rotate-0"
           />
         </div>
         {started ? (
           <div className="arrive">
-            <GiftList notes={preferences} />
+            {hasIdeas ? (
+              <GiftList notes={preferences} />
+            ) : (
+              <p className="text-muted">
+                Your private notes are saved. Edit your wishlist to add ideas your Santa can see.
+              </p>
+            )}
             <p className="mt-6 border-t border-rule pt-4 font-display text-2xl text-cherry italic">
               From, {displayName}
             </p>
@@ -177,7 +180,7 @@ function WishlistEditor({
           </>
         }
       />
-      <form className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
+      <form className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2" onSubmit={onSubmit}>
         <input name="participantID" type="hidden" value={profile.id} />
         <label className="sm:col-span-2">
           <span className="form-label">Your name in this room</span>
@@ -231,9 +234,11 @@ function WishlistEditor({
             {state.message}
           </p>
         )}
-        <button className="primary-button sm:col-span-2" disabled={busy}>
-          {busy ? <ChristmasLoader label="Saving wishlist…" /> : 'Save my wishlist'}
-        </button>
+        <PanelActions>
+          <button className="primary-button w-full" disabled={busy}>
+            {busy ? <ChristmasLoader label="Saving wishlist…" /> : 'Save my wishlist'}
+          </button>
+        </PanelActions>
       </form>
     </Panel>
   )

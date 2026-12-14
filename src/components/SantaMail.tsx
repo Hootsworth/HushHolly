@@ -57,7 +57,7 @@ export function ReactionRow({
             key={label}
             disabled={busy}
             aria-pressed={label === value}
-            className="border border-cherry/35 px-2 py-1 text-xs font-bold text-cherry transition-colors hover:border-cherry aria-pressed:bg-cherry aria-pressed:text-paper"
+            className="min-h-9 rounded-sm border border-cherry/35 px-2.5 py-1 text-[13px] font-bold text-cherry transition-colors hover:border-cherry aria-pressed:bg-cherry aria-pressed:text-paper"
             onClick={() => {
               const data = new FormData()
               data.set('kind', 'reaction')
@@ -109,7 +109,7 @@ function Letter({ roomID, id }: { roomID: string; id?: string }) {
       )}
       <button
         disabled={busy}
-        className="justify-self-end bg-cherry px-4 py-2 text-sm font-semibold text-white transition hover:brightness-90"
+        className="min-h-11 justify-self-end rounded-sm bg-cherry px-4 py-2 text-sm font-semibold text-white transition hover:brightness-90"
       >
         {busy ? <ChristmasLoader label="Sending…" /> : id ? 'Send reply' : 'Ask anonymously'}
       </button>

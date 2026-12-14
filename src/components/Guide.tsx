@@ -2,7 +2,7 @@ import Image from 'next/image'
 import { ArrowIcon } from './Icons'
 
 const steps = [
-  ['invite', 'Create a room', 'Set a budget and date, then send your group a private invite code.'],
+  ['invite', 'Create a room', 'Set a budget and date, then share a private link or invite code.'],
   [
     'wishlist',
     'Share wishlists',
@@ -18,7 +18,7 @@ const steps = [
 const questions = [
   [
     'How do I join an exchange?',
-    'Choose “Join a room,” sign in or create an account, and enter the 10-character code from your host. Join before the host draws names.',
+    'Open your host’s invitation link, or choose “Join a room” and enter the 10-character code after signing in. Confirm your name before the host draws names.',
   ],
   [
     'Who can see my match?',
@@ -26,7 +26,7 @@ const questions = [
   ],
   [
     'How many people do we need?',
-    'You can draw with two or more people, including the host. Everyone gives and receives one gift, and nobody draws themselves.',
+    'Two people can exchange gifts, but they’ll know who drew them. For a surprise, invite at least three people, including the host. Everyone gives and receives one gift.',
   ],
   [
     'Can I change my wishlist?',

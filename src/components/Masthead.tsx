@@ -8,11 +8,11 @@ export default function Masthead({ children }: { children: ReactNode }) {
       <div className="mx-auto flex min-h-19 w-[90%] max-w-[1250px] items-center justify-between border-b border-cherry/30 sm:min-h-[88px]">
         <Link
           href="/"
-          className="group flex items-center gap-2 font-display text-[32px] leading-none font-semibold tracking-[-.065em] text-cherry sm:text-[40px]"
+          className="group flex items-center gap-1.5 font-display text-[clamp(1.6rem,8vw,2rem)] leading-none font-semibold tracking-[-.065em] whitespace-nowrap text-cherry sm:gap-2 sm:text-[40px]"
         >
           <svg
             viewBox="0 0 54 48"
-            className="w-10 transition-transform duration-300 group-hover:-rotate-12 sm:w-12"
+            className="w-[1.2em] transition-transform duration-300 group-hover:-rotate-12"
             fill="currentColor"
             aria-hidden="true"
           >
@@ -28,7 +28,7 @@ export default function Masthead({ children }: { children: ReactNode }) {
           </svg>
           Hush Holly
         </Link>
-        <nav className="flex items-center gap-5 text-sm font-semibold sm:gap-10 sm:text-[16px]">
+        <nav className="flex items-center gap-4 text-sm font-semibold whitespace-nowrap sm:gap-8 sm:text-[16px] md:gap-10">
           {children}
         </nav>
       </div>
