@@ -20,7 +20,7 @@ export default function NotFound() {
         We couldn’t find that page. If you’re joining a room, check your invite code with the host.
       </p>
       <Link className="ink-link mt-6 flex items-center gap-2 font-semibold text-cherry" href="/">
-        <ArrowIcon className="size-5 rotate-180" /> Back to Mistle
+        <ArrowIcon className="size-5 rotate-180" /> Back to Hush Holly
       </Link>
     </main>
   )

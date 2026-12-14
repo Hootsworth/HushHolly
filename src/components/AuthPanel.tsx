@@ -124,7 +124,7 @@ function AccountForm({
         </button>
       </form>
       <p className="mt-5 text-center text-sm text-muted">
-        {register ? 'Already have an account?' : 'New to Mistle?'}{' '}
+        {register ? 'Already have an account?' : 'New to Hush Holly?'}{' '}
         <button className="ink-link font-bold text-cherry" disabled={busy} onClick={switchForm}>
           {register ? 'Sign in' : 'Sign up'}
         </button>

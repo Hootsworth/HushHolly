@@ -119,7 +119,7 @@ export default function Guide() {
         </div>
       </section>
       <footer className="page-width flex items-center justify-between py-8 text-sm text-cherry">
-        <span className="font-display text-2xl font-semibold tracking-[-.055em]">Mistle</span>
+        <span className="font-display text-2xl font-semibold tracking-[-.055em]">Hush Holly</span>
         <a href="#top" className="ink-link flex items-center gap-2">
           Back to top <ArrowIcon className="size-4 -rotate-90" />
         </a>

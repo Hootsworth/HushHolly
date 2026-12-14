@@ -26,7 +26,7 @@ export default function Masthead({ children }: { children: ReactNode }) {
               strokeWidth="1.2"
             />
           </svg>
-          Mistle
+          Hush Holly
         </Link>
         <nav className="flex items-center gap-5 text-sm font-semibold sm:gap-10 sm:text-[16px]">
           {children}
