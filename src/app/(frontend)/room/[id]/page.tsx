@@ -3,10 +3,38 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 import { getCurrentUser } from '@/lib/app-auth'
-import { relationID } from '@/lib/ids'
+import type { Participant, SantaNote } from '@/payload-types'
+import { exclusions, type Mail } from '@/lib/exchange'
+import { relationID, relationIDs } from '@/lib/ids'
 import Masthead from '@/components/Masthead'
 import RoomExperience from '@/components/RoomExperience'
 import { ArrowIcon } from '@/components/Icons'
+
+function giftNotes(person: Participant, notes: SantaNote[]) {
+  const mail: Mail = { questions: [], reactions: {} }
+  for (const note of notes) {
+    if (relationID(note.recipient) !== person.id) continue
+    if (note.kind === 'question' && note.question)
+      mail.questions.push({ id: note.id, question: note.question, answer: note.answer || '' })
+    if (note.kind === 'reaction' && note.item && note.reaction) {
+      if (note.reaction === 'clear') delete mail.reactions[note.item]
+      else mail.reactions[note.item] = note.reaction
+    }
+  }
+  return {
+    wishes: person.wishes || '',
+    favorites: person.favorites || '',
+    avoid: person.avoid || '',
+    mail,
+    links: (person.giftLinks ?? []).map(({ key, title, price, image, link }) => ({
+      key,
+      title,
+      price: price ?? null,
+      image: image || '',
+      link,
+    })),
+  }
+}
 
 export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser()
@@ -26,8 +54,9 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
       }),
       payload.find({
         collection: 'participants',
-        depth: 1,
-        limit: 1000,
+        depth: 0,
+        pagination: false,
+        context: { roomSummary: true },
         overrideAccess: false,
         sort: 'createdAt',
         user,
@@ -35,40 +64,37 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
       }),
     ])
 
-    const participants = participantsResult.docs.map((participant) => {
-      const isCurrent = relationID(participant.user) === user.id
-      const assigned =
-        isCurrent &&
-        room.status === 'drawn' &&
-        participant.assignedTo &&
-        typeof participant.assignedTo === 'object'
-          ? participant.assignedTo
-          : null
-
-      return {
-        assignedTo: assigned
-          ? {
-              avoid: assigned.avoid || '',
-              displayName: assigned.displayName,
-              favorites: assigned.favorites || '',
-              id: String(assigned.id),
-              wishes: assigned.wishes || '',
-            }
+    const members = new Set(relationIDs(room.members))
+    const active = participantsResult.docs.filter((p) => members.has(relationID(p.user)))
+    const me = active.find((p) => relationID(p.user) === user.id)
+    const target =
+      room.status === 'drawn' && me ? active.find((p) => p.id === relationID(me.assignedTo)) : null
+    const notes = target
+      ? (
+          await payload.find({
+            collection: 'santa-notes',
+            depth: 0,
+            sort: 'createdAt',
+            user,
+            overrideAccess: false,
+            pagination: false,
+            context: { mailRoomID: room.id },
+            where: { recipient: { in: [me!.id, target.id] } },
+          })
+        ).docs
+      : []
+    const participants = active.map((person) => ({
+      id: person.id,
+      displayName: person.displayName,
+      isCurrent: person === me,
+      hasWishes: Boolean(person.wishes || person.favorites || person.giftLinks?.length),
+      assignedTo:
+        person === me && target
+          ? { ...giftNotes(target, notes), displayName: target.displayName }
           : null,
-        displayName: participant.displayName,
-        hasWishes: Boolean(participant.wishes || participant.favorites),
-        id: String(participant.id),
-        isCurrent,
-        preferences: isCurrent
-          ? {
-              avoid: participant.avoid || '',
-              deliveryNotes: participant.deliveryNotes || '',
-              favorites: participant.favorites || '',
-              wishes: participant.wishes || '',
-            }
-          : null,
-      }
-    })
+      preferences:
+        person === me ? { ...giftNotes(me, notes), deliveryNotes: me.deliveryNotes || '' } : null,
+    }))
 
     return (
       <main>
@@ -79,6 +105,11 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
         </Masthead>
         <RoomExperience
           room={{
+            theme: room.theme ?? 'sleigh',
+            reminder: room.reminder || '',
+            version: room.updatedAt,
+            paused: Boolean(room.invitesClosed),
+            exclusions: relationID(room.owner) === user.id ? exclusions(room) : [],
             budget: room.budget ?? null,
             code: room.code,
             date: room.exchangeDate || null,

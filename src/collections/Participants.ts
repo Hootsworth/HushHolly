@@ -1,6 +1,7 @@
 import type { Access, CollectionConfig, Where } from 'payload'
 import { APIError } from 'payload'
 import { relationID } from '@/lib/ids'
+import { webLink } from '@/lib/exchange'
 
 const isAppUser = (user: unknown): user is { id: string | number; collection: string } =>
   Boolean(user && typeof user === 'object' && 'collection' in user && user.collection === 'users')
@@ -14,11 +15,18 @@ const participantUpdate: Access = ({ req }) => {
   if (!isAppUser(req.user)) return false
 
   if (req.context?.drawRoomID) {
-    const query: Where = { room: { equals: String(req.context.drawRoomID) } }
+    const query: Where = {
+      and: [
+        { room: { equals: String(req.context.drawRoomID) } },
+        { 'room.owner': { equals: req.user.id } },
+      ],
+    }
     return query
   }
 
-  const query: Where = { user: { equals: req.user.id } }
+  const query: Where = {
+    and: [{ user: { equals: req.user.id } }, { 'room.members': { contains: req.user.id } }],
+  }
   return query
 }
 
@@ -47,12 +55,13 @@ export const Participants: CollectionConfig = {
           collection: 'rooms',
           id: roomID,
           depth: 0,
-          overrideAccess: true,
+          overrideAccess: false,
+          user: req.user,
           req,
         })
 
         const memberIDs = Array.isArray(room.members) ? room.members.map(relationID) : []
-        if (!memberIDs.includes(String(req.user.id))) {
+        if (room.status !== 'open' || !memberIDs.includes(String(req.user.id))) {
           throw new APIError('You must join this room first.', 403)
         }
 
@@ -63,7 +72,8 @@ export const Participants: CollectionConfig = {
           },
           limit: 1,
           depth: 0,
-          overrideAccess: true,
+          overrideAccess: false,
+          user: req.user,
           req,
         })
 
@@ -112,6 +122,40 @@ export const Participants: CollectionConfig = {
       name: 'favorites',
       type: 'textarea',
       maxLength: 800,
+    },
+    {
+      name: 'giftLinks',
+      type: 'array',
+      maxRows: 12,
+      access: {
+        create: () => false,
+        update: ({ req }) => req.context.editWishlist === true,
+        read: ({ req, doc }) =>
+          isAppUser(req.user) &&
+          (relationID(doc?.user) === req.user.id ||
+            req.context.matchID === doc?.id ||
+            req.context.roomSummary === true),
+      },
+      fields: [
+        { name: 'key', type: 'text', required: true, maxLength: 50 },
+        { name: 'title', type: 'text', required: true, maxLength: 100 },
+        {
+          name: 'link',
+          type: 'text',
+          required: true,
+          maxLength: 2048,
+          validate: (value: string | null | undefined) =>
+            Boolean(value && webLink(value)) || 'Use an HTTPS product link.',
+        },
+        {
+          name: 'image',
+          type: 'text',
+          maxLength: 2048,
+          validate: (value: string | null | undefined) =>
+            !value || Boolean(webLink(value)) || 'Use an HTTPS image link.',
+        },
+        { name: 'price', type: 'number', min: 0, max: 100000 },
+      ],
     },
     {
       name: 'avoid',

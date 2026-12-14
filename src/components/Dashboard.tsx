@@ -13,8 +13,13 @@ import Guide from './Guide'
 import Masthead from './Masthead'
 import Panel, { PanelHeading } from './Panel'
 import Santa from './Santa'
+import { RoomFields } from './RoomSettings'
+import { Countdown } from './ExchangeDate'
+import type { Theme } from '@/lib/exchange'
 
 type RoomSummary = {
+  theme: Theme
+  reminder: string
   budget: number | null
   isOwner: boolean
   date: string | null
@@ -34,6 +39,24 @@ export default function Dashboard({
   const [intent, setIntent] = useState<Intent | null>(null)
   const router = useRouter()
   const [leaving, signOut] = useTransition()
+  const [invite, setInvite] = useState('')
+  useEffect(() => {
+    function checkInvite() {
+      const match = /^#join=([a-f0-9]{10})$/i.exec(window.location.hash)
+      if (match) {
+        setInvite(match[1].toUpperCase())
+        setIntent('join')
+      }
+    }
+    checkInvite()
+    window.addEventListener('hashchange', checkInvite)
+    return () => window.removeEventListener('hashchange', checkInvite)
+  }, [])
+  function dismiss() {
+    if (invite) window.history.replaceState(null, '', window.location.pathname)
+    setInvite('')
+    setIntent(null)
+  }
   const signedIn = !!viewer
   useEffect(() => {
     if (signedIn && intent === 'login') setIntent(null)
@@ -182,12 +205,13 @@ export default function Dashboard({
         )}
       </main>
       {intent && !(viewer && intent === 'login') && (
-        <Panel onClose={() => setIntent(null)}>
+        <Panel onClose={dismiss}>
           {viewer ? (
             <RoomForm
               create={intent === 'create'}
               name={viewer.name}
-              onDone={() => setIntent(null)}
+              onDone={dismiss}
+              invite={invite}
             />
           ) : (
             <AuthPanel intent={intent} />
@@ -233,26 +257,32 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
         {filtered.map((room) => {
           const drawn = room.status === 'drawn'
           return (
-            <li key={room.id}>
+            <li key={room.id} data-theme={room.theme}>
               <Link
                 href={`/room/${room.id}`}
                 className="group flex items-center gap-4 py-6 transition-colors hover:bg-cherry/[.035] sm:gap-7 sm:px-4"
               >
                 <Image
-                  src={drawn ? '/present.webp' : '/wishlist.webp'}
-                  width={84}
-                  height={84}
+                  src={`/${room.theme}.webp`}
+                  width={940}
+                  height={314}
                   alt=""
-                  className="hidden size-20 transition-transform duration-300 group-hover:-rotate-6 sm:block"
+                  className="hidden w-40 transition-transform duration-300 group-hover:-rotate-6 sm:block"
                 />
                 <div className="min-w-0 grow">
                   <p className="caption">
                     {room.isOwner ? 'Hosting' : 'Joined'} ·{' '}
-                    {drawn ? 'Names drawn' : 'Collecting wishes'}
+                    {drawn ? 'Names drawn' : 'Collecting wishes'}{' '}
+                    {room.date && <Countdown date={room.date} />}
                   </p>
                   <h3 className="mt-1.5 font-display text-[28px] leading-tight tracking-tight wrap-anywhere sm:text-4xl">
                     {room.name}
                   </h3>
+                  {room.reminder && (
+                    <p className="mt-2 text-sm font-medium wrap-anywhere text-cherry">
+                      Reminder: {room.reminder}
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
                     <span className="flex items-center gap-2">
                       <CalendarIcon className="size-4 text-cherry" />
@@ -287,7 +317,17 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
   )
 }
 
-function RoomForm({ create, name, onDone }: { create: boolean; name: string; onDone: () => void }) {
+function RoomForm({
+  create,
+  name,
+  onDone,
+  invite,
+}: {
+  create: boolean
+  name: string
+  onDone: () => void
+  invite: string
+}) {
   const router = useRouter()
   const { state, onSubmit, busy } = useFormAction(create ? createRoomAction : joinRoomAction)
   useEffect(() => {
@@ -307,51 +347,13 @@ function RoomForm({ create, name, onDone }: { create: boolean; name: string; onD
       >
         {create
           ? 'You’ll get a code to share with your group.'
-          : 'Enter the 10-character code from your host.'}
+          : invite
+            ? 'Your invitation is ready. Confirm your name to join.'
+            : 'Enter the 10-character code from your host.'}
       </PanelHeading>
       <form onSubmit={onSubmit} className="mt-6 grid gap-4">
         {create ? (
-          <>
-            <label>
-              <span className="form-label">
-                Room name <span className="float-right font-normal text-muted">Required</span>
-              </span>
-              <input
-                className="field"
-                name="name"
-                minLength={3}
-                maxLength={100}
-                placeholder="Family Christmas"
-                required
-              />
-            </label>
-            <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-3 max-[380px]:grid-cols-1">
-              <label className="min-w-0">
-                <span className="form-label">Exchange date</span>
-                <input className="field" name="exchangeDate" type="date" />
-              </label>
-              <label>
-                <span className="form-label">Budget ($)</span>
-                <input
-                  className="field"
-                  name="budget"
-                  type="number"
-                  min="0"
-                  max="100000"
-                  placeholder="50"
-                />
-              </label>
-            </div>
-            <label>
-              <span className="form-label">A note for the group</span>
-              <textarea
-                className="field min-h-20"
-                maxLength={600}
-                name="message"
-                placeholder="Let’s make it a handmade Christmas."
-              />
-            </label>
-          </>
+          <RoomFields />
         ) : (
           <>
             <label>
@@ -359,6 +361,7 @@ function RoomForm({ create, name, onDone }: { create: boolean; name: string; onD
               <input
                 className="field text-center font-mono text-xl font-semibold tracking-[.22em] text-cherry uppercase sm:text-2xl"
                 name="code"
+                defaultValue={invite}
                 autoComplete="off"
                 spellCheck={false}
                 minLength={10}

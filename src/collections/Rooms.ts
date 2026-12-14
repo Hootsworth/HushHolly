@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import type { Access, CollectionConfig, Where } from 'payload'
+import { APIError } from 'payload'
 import { relationID, relationIDs } from '@/lib/ids'
+import { draw } from '@/lib/draw'
+import { exclusions, themes } from '@/lib/exchange'
 
 const isAppUser = (
   user: unknown,
@@ -74,7 +77,7 @@ export const Rooms: CollectionConfig = {
       },
     ],
     beforeChange: [
-      ({ data, operation, originalDoc, req }) => {
+      async ({ data, operation, originalDoc, req }) => {
         if (!isAppUser(req.user)) return data
 
         if (operation === 'create') {
@@ -87,6 +90,13 @@ export const Rooms: CollectionConfig = {
         }
 
         if (req.context?.joinRoomCode) {
+          if (
+            originalDoc.status !== 'open' ||
+            originalDoc.invitesClosed ||
+            originalDoc.code !== req.context.joinRoomCode
+          ) {
+            throw new APIError('Invitations are closed.', 409)
+          }
           const members = new Set(relationIDs(originalDoc?.members))
           members.add(String(req.user.id))
           return {
@@ -98,6 +108,74 @@ export const Rooms: CollectionConfig = {
           }
         }
 
+        const roomID = String(originalDoc.id)
+        const managing = req.context.manageRoomID === roomID
+        const drawing = req.context.drawRoomID === roomID
+        if (!managing && !drawing) return data
+        if (relationID(originalDoc.owner) !== req.user.id) throw new APIError('Host only.', 403)
+        if (originalDoc.status !== 'open') {
+          if (drawing || req.context.removeID || req.context.editInvites)
+            throw new APIError('Names have already been drawn.', 409)
+          delete data.exclusions
+          delete data.invitesClosed
+          return data
+        }
+        const memberIDs = relationIDs(originalDoc.members)
+        const participants = await req.payload.find({
+          collection: 'participants',
+          req,
+          overrideAccess: false,
+          user: req.user,
+          depth: 0,
+          where: { room: { equals: roomID } },
+          pagination: false,
+        })
+        const active = participants.docs.filter((p) => memberIDs.includes(relationID(p.user)))
+        if (managing) {
+          if (req.context.removeID) {
+            const person = active.find((p) => p.id === req.context.removeID)
+            if (!person || relationID(person.user) === req.user.id)
+              throw new APIError('Invalid participant.', 400)
+            data.members = memberIDs.filter((id) => id !== relationID(person.user))
+            data.exclusions = (originalDoc.exclusions ?? []).filter(
+              (pair: { first: unknown; second: unknown }) =>
+                ![relationID(pair.first), relationID(pair.second)].includes(person.id),
+            )
+          } else if (data.exclusions) {
+            const ids = new Set(active.map((p) => p.id))
+            for (const pair of data.exclusions) {
+              const a = relationID(pair.first),
+                b = relationID(pair.second)
+              if (a === b || !ids.has(a) || !ids.has(b))
+                throw new APIError('Invalid restriction.', 400)
+            }
+          }
+          return data
+        }
+        if (active.length !== memberIDs.length || active.length !== req.context.drawCount) {
+          throw new APIError('The group changed. Refresh before drawing.', 409)
+        }
+        const matches = draw(
+          active.map((p) => p.id),
+          exclusions(originalDoc),
+        )
+        if (!matches)
+          throw new APIError('No valid draw. Change the restrictions or invite more people.', 409)
+        // Keep all assignments and the room status in the same Payload operation.
+        for (const [id, assignedTo] of matches) {
+          await req.payload.update({
+            collection: 'participants',
+            id,
+            data: { assignedTo },
+            req,
+            user: req.user,
+            overrideAccess: false,
+            depth: 0,
+            context: { drawRoomID: roomID },
+          })
+        }
+        data.status = 'drawn'
+        data.drawnAt = new Date().toISOString()
         return data
       },
     ],
@@ -112,7 +190,8 @@ export const Rooms: CollectionConfig = {
             room: doc.id,
             user: req.user.id,
           },
-          overrideAccess: true,
+          overrideAccess: false,
+          user: req.user,
           req,
         })
 
@@ -158,7 +237,8 @@ export const Rooms: CollectionConfig = {
       index: true,
       access: {
         create: () => false,
-        update: ({ req }) => Boolean(req.context?.joinRoomCode),
+        update: ({ req }) =>
+          Boolean(req.context?.joinRoomCode || (req.context.manageRoomID && req.context.removeID)),
       },
     },
     {
@@ -178,6 +258,37 @@ export const Rooms: CollectionConfig = {
     {
       name: 'exchangeDate',
       type: 'date',
+    },
+    {
+      name: 'theme',
+      type: 'select',
+      options: Object.entries(themes).map(([value, label]) => ({ value, label })),
+      defaultValue: 'sleigh',
+    },
+    {
+      name: 'invitesClosed',
+      type: 'checkbox',
+      access: { create: () => false, update: ({ req }) => Boolean(req.context.manageRoomID) },
+    },
+    {
+      name: 'reminder',
+      type: 'text',
+      maxLength: 180,
+      access: { create: () => false, update: ({ req }) => Boolean(req.context.manageRoomID) },
+    },
+    {
+      name: 'exclusions',
+      type: 'array',
+      maxRows: 200,
+      access: {
+        create: () => false,
+        update: ({ req }) => Boolean(req.context.manageRoomID),
+        read: ({ req, doc }) => isAppUser(req.user) && relationID(doc?.owner) === req.user.id,
+      },
+      fields: [
+        { name: 'first', type: 'relationship', relationTo: 'participants', required: true },
+        { name: 'second', type: 'relationship', relationTo: 'participants', required: true },
+      ],
     },
     {
       name: 'budget',

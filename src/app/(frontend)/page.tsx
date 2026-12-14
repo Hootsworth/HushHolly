@@ -23,6 +23,8 @@ export default async function HomePage() {
       viewer={{
         name: user.name || 'Friend',
         rooms: rooms.docs.map((room) => ({
+          theme: room.theme ?? 'sleigh',
+          reminder: room.reminder ?? '',
           budget: room.budget ?? null,
           isOwner: relationID(room.owner) === user.id,
           date: room.exchangeDate || null,

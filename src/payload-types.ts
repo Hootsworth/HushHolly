@@ -164,6 +164,7 @@ export interface Config {
     users: User;
     rooms: Room;
     participants: Participant;
+    'santa-notes': SantaNote;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -179,6 +180,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     rooms: RoomsSelect<false> | RoomsSelect<true>;
     participants: ParticipantsSelect<false> | ParticipantsSelect<true>;
+    'santa-notes': SantaNotesSelect<false> | SantaNotesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -461,6 +463,16 @@ export interface Room {
   members: (string | User)[];
   status: 'open' | 'drawn';
   exchangeDate?: string | null;
+  theme?: ('sleigh' | 'cabin' | 'snow') | null;
+  invitesClosed?: boolean | null;
+  reminder?: string | null;
+  exclusions?:
+    | {
+        first: string | Participant;
+        second: string | Participant;
+        id?: string | null;
+      }[]
+    | null;
   budget?: number | null;
   message?: string | null;
   drawnAt?: string | null;
@@ -496,9 +508,52 @@ export interface Participant {
   displayName: string;
   wishes?: string | null;
   favorites?: string | null;
+  giftLinks?:
+    | {
+        key: string;
+        title: string;
+        link: string;
+        image?: string | null;
+        price?: number | null;
+        id?: string | null;
+      }[]
+    | null;
   avoid?: string | null;
   deliveryNotes?: string | null;
   assignedTo?: (string | null) | Participant;
+  createdBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedBy?:
+    | ({
+        relationTo: 'admins';
+        value: string | Admin;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: string | User;
+      } | null);
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "santa-notes".
+ */
+export interface SantaNote {
+  id: string;
+  recipient: string | Participant;
+  kind: 'question' | 'reaction';
+  item?: string | null;
+  reaction?: ('Love it' | 'Great idea' | 'Noted' | 'clear') | null;
+  question?: string | null;
+  answer?: string | null;
   createdBy?:
     | ({
         relationTo: 'admins';
@@ -571,6 +626,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'participants';
         value: string | Participant;
+      } | null)
+    | ({
+        relationTo: 'santa-notes';
+        value: string | SantaNote;
       } | null);
   globalSlug?: string | null;
   user:
@@ -781,6 +840,16 @@ export interface RoomsSelect<T extends boolean = true> {
   members?: T;
   status?: T;
   exchangeDate?: T;
+  theme?: T;
+  invitesClosed?: T;
+  reminder?: T;
+  exclusions?:
+    | T
+    | {
+        first?: T;
+        second?: T;
+        id?: T;
+      };
   budget?: T;
   message?: T;
   drawnAt?: T;
@@ -799,9 +868,35 @@ export interface ParticipantsSelect<T extends boolean = true> {
   displayName?: T;
   wishes?: T;
   favorites?: T;
+  giftLinks?:
+    | T
+    | {
+        key?: T;
+        title?: T;
+        link?: T;
+        image?: T;
+        price?: T;
+        id?: T;
+      };
   avoid?: T;
   deliveryNotes?: T;
   assignedTo?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "santa-notes_select".
+ */
+export interface SantaNotesSelect<T extends boolean = true> {
+  recipient?: T;
+  kind?: T;
+  item?: T;
+  reaction?: T;
+  question?: T;
+  answer?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

@@ -9,7 +9,13 @@ import ChristmasLoader from './ChristmasLoader'
 import { ArrowIcon, LockIcon } from './Icons'
 import Panel, { PanelHeading } from './Panel'
 
+import { Products, LinkEditor } from './GiftLinks'
+import { ReactionRow } from './SantaMail'
+import type { Mail, Wish } from '@/lib/exchange'
+
 export type GiftNotes = {
+  links: Wish[]
+  mail: Mail
   wishes: string
   favorites: string
   avoid: string
@@ -24,19 +30,36 @@ const prompts = [
   ['avoid', 'Best to avoid', 'Allergies or things you own…', 800],
 ] as const
 
-export function GiftList({ notes }: { notes: GiftNotes }) {
+export function GiftList({ notes, roomID }: { notes: GiftNotes; roomID?: string }) {
   return (
-    <dl className="space-y-5 wrap-anywhere">
-      {prompts.map(
-        ([key, label]) =>
-          notes[key] && (
-            <div key={key}>
-              <dt className="caption">{label}</dt>
-              <dd className="mt-1 leading-7 whitespace-pre-wrap">{notes[key]}</dd>
-            </div>
-          ),
+    <>
+      {roomID && (notes.links.length > 0 || notes.wishes) && (
+        <p className="mb-4 text-sm text-muted">
+          Your reactions are anonymous. Tap again to remove one.
+        </p>
       )}
-    </dl>
+      <dl className="space-y-5 wrap-anywhere">
+        {prompts.map(
+          ([key, label]) =>
+            notes[key] && (
+              <div key={key}>
+                <dt className="caption">{label}</dt>
+                <dd className="mt-1 leading-7 whitespace-pre-wrap">
+                  {notes[key]}
+                  {key === 'wishes' && (
+                    <ReactionRow
+                      item="wishes"
+                      roomID={roomID}
+                      value={notes.mail.reactions.wishes}
+                    />
+                  )}
+                </dd>
+              </div>
+            ),
+        )}
+      </dl>
+      <Products links={notes.links} roomID={roomID} mail={notes.mail} />
+    </>
   )
 }
 
@@ -44,7 +67,13 @@ export default function Wishlist({ profile }: { profile: Profile }) {
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const { preferences, displayName } = profile
-  const started = Object.values(preferences).some(Boolean)
+  const started = Boolean(
+    preferences.links.length ||
+    preferences.wishes ||
+    preferences.favorites ||
+    preferences.avoid ||
+    preferences.deliveryNotes,
+  )
   useEffect(() => {
     if (!saved) return
     const timer = setTimeout(() => setSaved(false), 3500)
@@ -173,6 +202,7 @@ function WishlistEditor({
             />
           </label>
         ))}
+        <LinkEditor initial={profile.preferences.links} />
         <details
           className="group border-y border-rule py-3 text-sm sm:col-span-2"
           open={Boolean(profile.preferences.deliveryNotes)}

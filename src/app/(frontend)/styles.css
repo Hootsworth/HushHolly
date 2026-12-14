@@ -198,6 +198,37 @@
     opacity: 0;
   }
 }
+@keyframes snowfall {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  15% {
+    opacity: 0.8;
+  }
+  55% {
+    opacity: 0.35;
+    transform: translate(18px, 160px) rotate(120deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-10px, 320px) rotate(240deg);
+  }
+}
+@media print {
+  body:has(> #print-gift) > :not(#print-gift),
+  body:has(> #print-gift) dialog,
+  body:has(> #print-gift) dialog::backdrop {
+    display: none !important;
+  }
+  body:has(> #print-gift) {
+    background: white;
+  }
+  #print-gift {
+    display: block;
+    print-color-adjust: exact;
+  }
+}
 @keyframes pen {
   from {
     clip-path: inset(0 100% 0 0);
@@ -285,4 +316,25 @@
 
 .figma-bypass-link:focus {
   transform: translateY(0);
+}
+
+[data-theme='cabin'] {
+  --color-cherry: #17624e;
+}
+[data-theme='snow'] {
+  --color-cherry: #305a8c;
+}
+[data-theme='cabin'] img[src^='/present.'],
+[data-theme='cabin'] img[src^='/invite.'],
+[data-theme='cabin'] img[src^='/wishlist.'] {
+  filter: hue-rotate(155deg) saturate(0.58) brightness(0.8);
+}
+[data-theme='snow'] img[src^='/present.'],
+[data-theme='snow'] img[src^='/invite.'],
+[data-theme='snow'] img[src^='/wishlist.'] {
+  filter: hue-rotate(213deg) saturate(0.68) brightness(0.8);
+}
+[data-theme] .primary-button:enabled:hover {
+  background: color-mix(in srgb, var(--color-cherry) 88%, black);
+  border-color: transparent;
 }

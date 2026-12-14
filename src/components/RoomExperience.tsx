@@ -8,6 +8,11 @@ import { ArrowIcon, CalendarIcon, GiftIcon, LockIcon, UsersIcon } from './Icons'
 import ChristmasLoader from './ChristmasLoader'
 import Panel, { PanelHeading } from './Panel'
 import Wishlist, { GiftList, type GiftNotes } from './Wishlist'
+import { RoomSettings, type RoomDetails } from './RoomSettings'
+import { Reminder } from './ExchangeDate'
+import Invitation from './Invitation'
+import { Questions } from './SantaMail'
+import { GiftTag, Snowfall } from './GiftTag'
 import { useFormAction } from './useFormAction'
 
 type Participant = {
@@ -19,22 +24,11 @@ type Participant = {
   preferences: (GiftNotes & { deliveryNotes: string }) | null
 }
 
-type Room = {
-  budget: number | null
-  code: string
-  date: string | null
-  id: string
-  isOwner: boolean
-  message: string
-  name: string
-  status: 'open' | 'drawn'
-}
-
 export default function RoomExperience({
   room,
   participants,
 }: {
-  room: Room
+  room: RoomDetails
   participants: Participant[]
 }) {
   const router = useRouter()
@@ -45,7 +39,7 @@ export default function RoomExperience({
   const refresh = () => startRefresh(() => router.refresh())
 
   return (
-    <div className="page-width pb-18 wrap-anywhere">
+    <div data-theme={room.theme} className="page-width pb-18 wrap-anywhere">
       <section className="arrive grid items-center gap-7 border-b border-cherry/35 py-8 sm:py-11 lg:grid-cols-[1.5fr_1fr] lg:gap-12">
         <div>
           <p className="caption flex items-center gap-2">
@@ -80,22 +74,49 @@ export default function RoomExperience({
               {room.message}
             </p>
           )}
+          <div className="mt-5 flex flex-wrap items-start gap-x-6 gap-y-3">
+            {room.date && <Reminder date={room.date} name={room.name} id={room.id} />}
+            {room.isOwner && <RoomSettings room={room} people={participants} />}
+          </div>
+          {room.reminder && (
+            <div className="mt-4 bg-cherry/5 px-4 py-3 text-sm text-cherry">
+              <strong>Host reminder:</strong> {room.reminder}
+            </div>
+          )}
         </div>
-        {drawn ? (
-          <Match match={current?.assignedTo} refresh={refresh} refreshing={refreshing} />
-        ) : (
-          <Invitation code={room.code} />
-        )}
+        <div className="grid gap-4">
+          <Image
+            width={940}
+            height={314}
+            src={`/${room.theme}.webp`}
+            className="mx-auto w-full max-w-112"
+            loading="eager"
+            alt=""
+          />
+          {drawn ? (
+            <Match
+              room={room}
+              match={current?.assignedTo}
+              refresh={refresh}
+              refreshing={refreshing}
+            />
+          ) : (
+            <Invitation code={room.code} name={room.name} paused={room.paused} />
+          )}
+        </div>
       </section>
       <div className="arrive mt-8 grid gap-12 [animation-delay:90ms] sm:mt-11 lg:grid-cols-[1.5fr_1fr]">
         {current?.preferences ? (
-          <Wishlist
-            profile={{
-              id: current.id,
-              displayName: current.displayName,
-              preferences: current.preferences,
-            }}
-          />
+          <div className="min-w-0">
+            {drawn && <Questions questions={current.preferences.mail.questions} roomID={room.id} />}
+            <Wishlist
+              profile={{
+                id: current.id,
+                displayName: current.displayName,
+                preferences: current.preferences,
+              }}
+            />
+          </div>
         ) : (
           <p>Your participant profile could not be loaded. Try refreshing the group.</p>
         )}
@@ -189,62 +210,6 @@ export default function RoomExperience({
   )
 }
 
-function Invitation({ code }: { code: string }) {
-  const [copy, setCopy] = useState('Copy code')
-  useEffect(() => {
-    if (copy === 'Copy code') return
-    const timer = setTimeout(() => setCopy('Copy code'), 3000)
-    return () => clearTimeout(timer)
-  }, [copy])
-
-  async function copyInvite() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopy('Code copied!')
-    } catch {
-      setCopy('Select the code to copy')
-    }
-  }
-
-  return (
-    <div className="group relative flex items-center justify-center gap-4 border border-cherry/40 bg-white/45 px-4 py-6 sm:gap-7">
-      <div className="ribbon absolute inset-x-0 top-0 h-1.5" />
-      <Image
-        src="/invite.webp"
-        width={118}
-        height={118}
-        alt=""
-        className="w-[30%] max-w-29 transition-transform duration-300 group-hover:-rotate-6"
-      />
-      <div className="border-l border-dashed border-cherry/40 pl-4 sm:pl-6">
-        <h2 className="caption">Invite code</h2>
-        <code className="mt-1 block text-xl font-bold tracking-wider select-all sm:text-2xl">
-          {code}
-        </code>
-        <button
-          className="ink-link mt-2 flex items-center gap-2 text-sm font-bold text-cherry"
-          onClick={copyInvite}
-          aria-live="polite"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            className="size-4"
-            aria-hidden="true"
-          >
-            <path d="M8 8h12v13H8zM16 5V3H4v13h2" />
-          </svg>
-          <span key={copy} className="arrive">
-            {copy}
-          </span>
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function Draw({ roomID, count }: { roomID: string; count: number }) {
   const router = useRouter()
   const [confirm, setConfirm] = useState(false)
@@ -291,6 +256,7 @@ function Draw({ roomID, count }: { roomID: string; count: number }) {
               </PanelHeading>
               <form onSubmit={onSubmit} className="mt-6 grid gap-4 text-center">
                 <input name="roomID" type="hidden" value={roomID} />
+                <input name="count" type="hidden" value={count} />
                 <button className="primary-button w-full">
                   Confirm draw <ArrowIcon className="size-5" />
                 </button>
@@ -316,10 +282,12 @@ function Draw({ roomID, count }: { roomID: string; count: number }) {
 }
 
 function Match({
+  room,
   match,
   refresh,
   refreshing,
 }: {
+  room: RoomDetails
   match: Participant['assignedTo'] | undefined
   refresh: () => void
   refreshing: boolean
@@ -340,7 +308,7 @@ function Match({
         height={120}
         src="/present.webp"
         alt=""
-        className="w-[30%] max-w-30 brightness-0 invert"
+        className="w-[24%] max-w-22 brightness-0! invert!"
       />
       <div>
         <p className="caption flex items-center gap-1.5 text-paper">
@@ -367,7 +335,8 @@ function Match({
         </button>
       </div>
       {revealed && match && (
-        <Panel onClose={() => setRevealed(false)}>
+        <Panel wide onClose={() => setRevealed(false)}>
+          <Snowfall />
           <PanelHeading
             art="present"
             title={
@@ -378,15 +347,17 @@ function Match({
             }
           />
           <div className="arrive mt-6 border-t border-dashed border-cherry/40 pt-6 text-ink [animation-delay:140ms]">
-            {match.wishes || match.favorites || match.avoid ? (
-              <GiftList notes={match} />
+            {match.links.length || match.wishes || match.favorites || match.avoid ? (
+              <GiftList notes={match} roomID={room.id} />
             ) : (
               <p className="text-center text-muted">
                 No gift ideas yet. Check back when they’ve added their wishes.
               </p>
             )}
           </div>
-          <button className="secondary-button mt-7 w-full" onClick={() => setRevealed(false)}>
+          <Questions asking roomID={room.id} questions={match.mail.questions} />
+          <GiftTag name={match.displayName} theme={room.theme} />
+          <button className="secondary-button mt-5 w-full" onClick={() => setRevealed(false)}>
             <LockIcon className="size-4" />
             Hide match
           </button>

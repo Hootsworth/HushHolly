@@ -1,9 +1,11 @@
 'use server'
 
 import config from '@payload-config'
-import { getPayload } from 'payload'
+import { APIError, getPayload } from 'payload'
+import { randomUUID } from 'node:crypto'
+import { reactions, readRoom, webLink, type Wish } from '@/lib/exchange'
 import { getCurrentUser, loginWithEmail, logoutAppUser } from '@/lib/app-auth'
-import { relationID } from '@/lib/ids'
+import { relationID, relationIDs } from '@/lib/ids'
 
 export type ActionState = {
   success: boolean
@@ -69,28 +71,20 @@ export async function createRoomAction(
   const user = await getCurrentUser()
   if (!user) return initialError('Please sign in again.')
 
-  const name = text(formData, 'name', 100)
-  const message = text(formData, 'message', 600)
-  const dateValue = text(formData, 'exchangeDate', 40)
-  const budgetValue = text(formData, 'budget', 20)
-  const budget = budgetValue ? Number(budgetValue) : undefined
-
-  if (name.length < 3) return initialError('Give your room a name.')
-  if (budget !== undefined && (!Number.isFinite(budget) || budget < 0)) {
-    return initialError('Enter a valid budget.')
+  let details
+  try {
+    details = readRoom(formData)
+  } catch (error) {
+    return initialError(error instanceof Error ? error.message : 'Check the room details.')
   }
-
   try {
     const payload = await getPayload({ config })
     const room = await payload.create({
       collection: 'rooms',
       data: {
-        budget,
+        ...details,
         code: '',
-        exchangeDate: dateValue ? new Date(`${dateValue}T12:00:00`).toISOString() : undefined,
         members: [user.id],
-        message,
-        name,
         owner: user.id,
         status: 'open',
       },
@@ -135,6 +129,18 @@ export async function joinRoomAction(
     })
     const room = found.docs[0]
     if (!room) return initialError('No room matches that invite code.')
+    if (relationIDs(room.members).includes(user.id)) {
+      const joined = await payload.find({
+        collection: 'participants',
+        where: { room: { equals: room.id }, user: { equals: user.id } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: false,
+        user,
+      })
+      if (joined.docs.length) return { success: true, message: 'Welcome back.', roomID: room.id }
+    }
+    if (room.invitesClosed) return initialError('Your host has paused invitations.')
     if (room.status === 'drawn') {
       return initialError('This room has already drawn names.')
     }
@@ -186,17 +192,53 @@ export async function updatePreferencesAction(
   if (!user) return initialError('Please sign in again.')
 
   const participantID = text(formData, 'participantID', 100)
+  const displayName = text(formData, 'displayName', 80)
+  if (!displayName) return initialError('Please enter your name.')
   if (!participantID) return initialError('Your participant profile is missing.')
 
   try {
     const payload = await getPayload({ config })
+    const profile = await payload.findByID({
+      collection: 'participants',
+      id: participantID,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+    if (relationID(profile.user) !== user.id) return initialError('Only edit your own wishlist.')
+    const keys = formData.getAll('giftKey')
+    if (keys.length > 12) return initialError('Use up to 12 gift links.')
+    const giftLinks: Wish[] = []
+    for (const [i, key] of keys.entries()) {
+      const value = (field: string) => String(formData.getAll(field)[i] ?? '').trim()
+      const title = value('giftTitle'),
+        link = webLink(value('giftLink')),
+        image = webLink(value('giftImage')),
+        cost = value('giftPrice')
+      if (!link || !title || title.length > 100 || (value('giftImage') && !image))
+        return initialError('Give each item a name and use HTTPS links for products and images.')
+      if (cost && (!/^\d+(\.\d{1,2})?$/.test(cost) || Number(cost) > 100000))
+        return initialError('Check your gift prices.')
+      const previous = profile.giftLinks?.find((item) => item.key === key && item.link === link)
+      if (previous && giftLinks.some((item) => item.key === key))
+        return initialError('Duplicate item.')
+      giftLinks.push({
+        key: previous?.key ?? randomUUID(),
+        title,
+        link,
+        image,
+        price: cost ? Number(cost) : null,
+      })
+    }
     await payload.update({
       collection: 'participants',
+      context: { editWishlist: true },
       id: participantID,
       data: {
         avoid: text(formData, 'avoid', 800),
         deliveryNotes: text(formData, 'deliveryNotes', 500),
-        displayName: text(formData, 'displayName', 80),
+        displayName,
+        giftLinks,
         favorites: text(formData, 'favorites', 800),
         wishes: text(formData, 'wishes', 1200),
       },
@@ -236,49 +278,140 @@ export async function drawNamesAction(
       return initialError('Names have already been drawn.')
     }
 
-    const result = await payload.find({
-      collection: 'participants',
-      depth: 0,
-      limit: 1000,
-      overrideAccess: false,
-      sort: 'createdAt',
-      user,
-      where: { room: { equals: room.id } },
-    })
-    if (result.totalDocs < 2) {
-      return initialError('At least two people are needed to draw names.')
-    }
-
-    const shuffled = [...result.docs]
-    for (let index = shuffled.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1))
-      ;[shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]]
-    }
-
-    for (let index = 0; index < shuffled.length; index += 1) {
-      const giver = shuffled[index]
-      const recipient = shuffled[(index + 1) % shuffled.length]
-      await payload.update({
-        collection: 'participants',
-        id: giver.id,
-        context: { drawRoomID: String(room.id) },
-        data: { assignedTo: recipient.id },
-        overrideAccess: false,
-        user,
-      })
-    }
-
+    const count = Number(formData.get('count'))
+    if (!Number.isInteger(count) || count < 2)
+      return initialError('At least two people are needed.')
     await payload.update({
       collection: 'rooms',
       id: room.id,
-      context: { drawRoomID: String(room.id) },
-      data: { drawnAt: new Date().toISOString(), status: 'drawn' },
+      context: { drawRoomID: room.id, drawCount: count },
+      data: { status: 'drawn' },
       overrideAccess: false,
       user,
+      depth: 0,
     })
-
     return { success: true, message: 'Names are drawn. Your match is ready.' }
+  } catch (error) {
+    if (error instanceof APIError && error.status === 409) return initialError(error.message)
+    return initialError("We couldn't draw names. Check the group and restrictions.")
+  }
+}
+
+export async function editRoomAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await getCurrentUser()
+  if (!user) return initialError('Please sign in again.')
+  const roomID = text(form, 'roomID', 100)
+  if (!roomID) return initialError('Missing room.')
+  try {
+    const payload = await getPayload({ config })
+    const room = await payload.findByID({
+      collection: 'rooms',
+      id: roomID,
+      depth: 0,
+      user,
+      overrideAccess: false,
+    })
+    if (relationID(room.owner) !== user.id) return initialError('Only the host can make changes.')
+    if (room.updatedAt !== form.get('version'))
+      return initialError('The room changed. Close this window and refresh before editing.')
+    const removeID = text(form, 'removeID', 100)
+    const context = { manageRoomID: roomID, removeID, editInvites: room.status === 'open' }
+    if (removeID) {
+      if (room.status !== 'open') return initialError('Names have already been drawn.')
+      await payload.update({
+        collection: 'rooms',
+        id: roomID,
+        data: { members: room.members },
+        user,
+        overrideAccess: false,
+        context,
+        depth: 0,
+      })
+      return { success: true, message: 'Participant removed.' }
+    }
+    let details
+    try {
+      details = readRoom(form)
+    } catch (error) {
+      return initialError(error instanceof Error ? error.message : 'Check the room details.')
+    }
+    const reminder = String(form.get('reminder') ?? '').trim()
+    if (reminder.length > 180) return initialError('Keep your reminder under 181 characters.')
+    const first = form.getAll('first'),
+      second = form.getAll('second')
+    if (first.length !== second.length || first.length > 200)
+      return initialError('Check the draw restrictions.')
+    const exclusions = first.map((a, i) => ({ first: String(a), second: String(second[i]) }))
+    if (exclusions.some(({ first, second }) => !first || !second || first === second))
+      return initialError('Choose two different people per restriction.')
+    await payload.update({
+      collection: 'rooms',
+      id: roomID,
+      context,
+      user,
+      overrideAccess: false,
+      depth: 0,
+      data: {
+        ...details,
+        reminder,
+        ...(room.status === 'open'
+          ? { invitesClosed: form.get('paused') === 'on', exclusions }
+          : {}),
+      },
+    })
+    return { success: true, message: 'Room updated.' }
   } catch {
-    return initialError("We couldn't draw names. Nothing was revealed.")
+    return initialError('Could not update this room. Refresh and check your settings.')
+  }
+}
+
+export async function mailAction(form: FormData): Promise<ActionState> {
+  const user = await getCurrentUser()
+  if (!user) return initialError('Please sign in again.')
+  const roomID = text(form, 'roomID', 100),
+    kind = form.get('kind')
+  const body = String(form.get('body') ?? '').trim()
+  if (!roomID || (kind !== 'reaction' && (!body || body.length > 400)))
+    return initialError('Enter a message of up to 400 characters.')
+  const options = {
+    collection: 'santa-notes' as const,
+    context: { mailRoomID: roomID },
+    depth: 0,
+    user,
+    overrideAccess: false,
+  }
+  try {
+    const payload = await getPayload({ config })
+    if (kind === 'answer') {
+      const id = text(form, 'id', 100)
+      if (!id) return initialError('Missing question.')
+      await payload.update({ ...options, id, data: { answer: body } })
+    } else {
+      const {
+        docs: [me],
+      } = await payload.find({
+        collection: 'participants',
+        where: { room: { equals: roomID }, user: { equals: user.id } },
+        depth: 0,
+        limit: 1,
+        user,
+        overrideAccess: false,
+      })
+      if (!me?.assignedTo) return initialError('Your match is not ready.')
+      const recipient = relationID(me.assignedTo)
+      if (kind === 'question')
+        await payload.create({ ...options, data: { kind, recipient, question: body } })
+      else if (kind === 'reaction') {
+        const item = text(form, 'item', 50)
+        const reaction = [...reactions, 'clear' as const].find(
+          (value) => value === form.get('reaction'),
+        )
+        if (!item || !reaction) return initialError('Choose a reaction.')
+        await payload.create({ ...options, data: { kind, item, recipient, reaction } })
+      } else return initialError('Invalid message.')
+    }
+    return { success: true, message: 'Sent.' }
+  } catch {
+    return initialError('Could not send. Refresh the room and try again.')
   }
 }
