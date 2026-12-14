@@ -7,6 +7,9 @@ import { Admins } from './collections/Admins'
 import { Media } from './collections/Media'
 import { Folders } from './collections/Folders'
 import { Tags } from './collections/Tags'
+import { Users } from './collections/Users'
+import { Rooms } from './collections/Rooms'
+import { Participants } from './collections/Participants'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -28,9 +31,9 @@ export default buildFigmaConfig({
   },
   i18n: {
     fallbackLanguage: 'en',
-    supportedLanguages: { 'en': adminLanguage },
+    supportedLanguages: { en: adminLanguage },
   },
-  collections: [Admins, Media, Folders, Tags],
+  collections: [Admins, Media, Folders, Tags, Users, Rooms, Participants],
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

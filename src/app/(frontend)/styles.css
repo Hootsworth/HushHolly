@@ -1,4 +1,138 @@
-@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'DM Serif Display', Georgia, serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: #e8b4a6;
+    color: #18392f;
+  }
+}
+
+@layer components {
+  .field {
+    width: 100%;
+    border: 1px solid #d8cdbd;
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.78);
+    padding: 0.82rem 0.95rem;
+    color: #18392f;
+    outline: none;
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      background 160ms ease;
+  }
+
+  .field::placeholder {
+    color: #9a9e97;
+  }
+
+  .field:focus {
+    border-color: #c74332;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(199, 67, 50, 0.1);
+  }
+
+  .field-dark {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 0.85rem;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 0.82rem 0.95rem;
+    color: white;
+    outline: none;
+    transition:
+      border-color 160ms ease,
+      background 160ms ease;
+  }
+
+  .field-dark::placeholder {
+    color: #9db0a9;
+  }
+
+  .field-dark:focus {
+    border-color: #efaa98;
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .form-label,
+  .form-label-light {
+    margin-bottom: 0.4rem;
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+
+  .form-label {
+    color: #294c41;
+  }
+
+  .form-label-light {
+    color: #d8e4df;
+  }
+
+  .primary-button,
+  .secondary-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.88rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    transition:
+      transform 160ms ease,
+      background 160ms ease,
+      opacity 160ms ease;
+  }
+
+  .primary-button {
+    background: #c74332;
+    color: white;
+  }
+
+  .primary-button:hover:not(:disabled) {
+    background: #d95240;
+    transform: translateY(-1px);
+  }
+
+  .secondary-button {
+    border: 1px solid #bdb09d;
+    background: transparent;
+    color: #18392f;
+  }
+
+  .secondary-button:hover:not(:disabled) {
+    border-color: #18392f;
+    background: #18392f;
+    color: white;
+  }
+
+  .primary-button:disabled,
+  .secondary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.58;
+  }
+}
 
 .figma-custom-code-fragment {
   display: contents;
@@ -14,7 +148,9 @@
   background: #111827;
   color: #fff;
   padding: 8px 12px;
-  font: 600 14px/1.2 system-ui, sans-serif;
+  font:
+    600 14px/1.2 system-ui,
+    sans-serif;
   text-decoration: none;
 }
 
