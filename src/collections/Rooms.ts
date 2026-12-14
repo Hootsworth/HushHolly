@@ -198,6 +198,64 @@ export const Rooms: CollectionConfig = {
         return doc
       },
     ],
+    beforeDelete: [
+      async ({ id, req }) => {
+        if (!isAppUser(req.user)) return
+        const roomID = String(id)
+        const deleteContext = { deleteRoomID: roomID }
+        const participants = await req.payload.find({
+          collection: 'participants',
+          req,
+          overrideAccess: false,
+          user: req.user,
+          depth: 0,
+          pagination: false,
+          where: { room: { equals: roomID } },
+        })
+        const participantIDs = participants.docs.map((p) => p.id)
+        if (!participantIDs.length) return
+        await req.payload.update({
+          collection: 'rooms',
+          id: roomID,
+          data: { exclusions: [] },
+          req,
+          overrideAccess: false,
+          user: req.user,
+          depth: 0,
+          context: deleteContext,
+        })
+        if (participants.docs.some((p) => p.assignedTo)) {
+          await req.payload.update({
+            collection: 'participants',
+            where: { room: { equals: roomID } },
+            data: { assignedTo: null },
+            req,
+            overrideAccess: false,
+            user: req.user,
+            depth: 0,
+            context: deleteContext,
+          })
+        }
+        await req.payload.delete({
+          collection: 'santa-notes',
+          req,
+          overrideAccess: false,
+          user: req.user,
+          depth: 0,
+          context: deleteContext,
+          where: { recipient: { in: participantIDs } },
+        })
+        await req.payload.delete({
+          collection: 'participants',
+          req,
+          overrideAccess: false,
+          user: req.user,
+          depth: 0,
+          context: deleteContext,
+          where: { room: { equals: roomID } },
+        })
+      },
+    ],
   },
   fields: [
     {
@@ -282,7 +340,7 @@ export const Rooms: CollectionConfig = {
       maxRows: 200,
       access: {
         create: () => false,
-        update: ({ req }) => Boolean(req.context.manageRoomID),
+        update: ({ req }) => Boolean(req.context.manageRoomID || req.context.deleteRoomID),
         read: ({ req, doc }) => isAppUser(req.user) && relationID(doc?.owner) === req.user.id,
       },
       fields: [

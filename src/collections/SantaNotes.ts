@@ -33,7 +33,29 @@ export const SantaNotes: CollectionConfig = {
   admin: { hidden: true },
   access: {
     admin: () => false,
-    delete: () => false,
+    delete: async ({ req }) => {
+      const roomID = req.context?.deleteRoomID
+      if (req.user?.collection !== 'users' || typeof roomID !== 'string') return false
+      const { totalDocs } = await req.payload.count({
+        collection: 'rooms',
+        req,
+        overrideAccess: false,
+        user: req.user,
+        where: { and: [{ id: { equals: roomID } }, { owner: { equals: req.user.id } }] },
+      })
+      if (!totalDocs) return false
+      const { docs } = await req.payload.find({
+        collection: 'participants',
+        req,
+        overrideAccess: false,
+        user: req.user,
+        depth: 0,
+        pagination: false,
+        where: { room: { equals: roomID } },
+      })
+      const ids = docs.map((p) => p.id)
+      return ids.length ? { recipient: { in: ids } } : false
+    },
     read: async ({ req }) => {
       const ids = await pair(req)
       return ids ? { recipient: { in: [ids.self, ids.target] } } : false

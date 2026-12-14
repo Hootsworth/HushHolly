@@ -9,7 +9,6 @@ import ChristmasLoader from './ChristmasLoader'
 import Panel, { PanelHeading } from './Panel'
 import Wishlist, { GiftList, type GiftNotes } from './Wishlist'
 import { RoomSettings, type RoomDetails } from './RoomSettings'
-import { Reminder } from './ExchangeDate'
 import Invitation from './Invitation'
 import { Questions } from './SantaMail'
 import { GiftTag, Snowfall } from './GiftTag'
@@ -78,7 +77,6 @@ export default function RoomExperience({
             </p>
           )}
           <div className="mt-3 flex flex-wrap items-start gap-x-6 empty:hidden">
-            {room.date && <Reminder date={room.date} name={room.name} id={room.id} />}
             {room.isOwner && <RoomSettings room={room} people={participants} />}
           </div>
           {room.reminder && (

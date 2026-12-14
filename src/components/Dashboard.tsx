@@ -5,8 +5,13 @@ import Link from 'next/link'
 import { useEffect, useState, useTransition } from 'react'
 import { useFormAction } from './useFormAction'
 import { useRouter } from 'next/navigation'
-import { createRoomAction, joinRoomAction, logoutAction } from '@/app/(frontend)/actions'
-import { ArrowIcon, CalendarIcon, GiftIcon, UsersIcon } from './Icons'
+import {
+  createRoomAction,
+  deleteRoomAction,
+  joinRoomAction,
+  logoutAction,
+} from '@/app/(frontend)/actions'
+import { ArrowIcon, CalendarIcon, GiftIcon, TrashIcon, UsersIcon } from './Icons'
 import ChristmasLoader from './ChristmasLoader'
 import AuthPanel from './AuthPanel'
 import Guide from './Guide'
@@ -224,8 +229,11 @@ export default function Dashboard({
 
 function Rooms({ rooms }: { rooms: RoomSummary[] }) {
   const [filter, setFilter] = useState<'All' | 'Hosting' | 'Joined'>('All')
+  const [deleting, setDeleting] = useState<RoomSummary | null>(null)
+  const canFilter = rooms.some((room) => room.isOwner) && rooms.some((room) => !room.isOwner)
+  const activeFilter = canFilter ? filter : 'All'
   const filtered = rooms.filter(
-    (room) => filter === 'All' || room.isOwner === (filter === 'Hosting'),
+    (room) => activeFilter === 'All' || room.isOwner === (activeFilter === 'Hosting'),
   )
   return (
     <section className="arrive [animation-delay:100ms]">
@@ -234,7 +242,7 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
           Your rooms{' '}
           <sup className="font-sans text-base font-semibold text-cherry">{rooms.length}</sup>
         </h2>
-        {rooms.some((room) => room.isOwner) && rooms.some((room) => !room.isOwner) && (
+        {canFilter && (
           <div
             className="flex gap-6 text-sm font-semibold text-muted"
             role="group"
@@ -243,7 +251,7 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
             {(['All', 'Hosting', 'Joined'] as const).map((option) => (
               <button
                 key={option}
-                aria-pressed={option === filter}
+                aria-pressed={option === activeFilter}
                 onClick={() => setFilter(option)}
                 className="min-h-10 border-b-2 border-transparent transition-colors hover:text-cherry aria-pressed:border-cherry aria-pressed:text-cherry"
               >
@@ -253,14 +261,18 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
           </div>
         )}
       </div>
-      <ul key={filter} className="arrive divide-y divide-rule border-b border-rule">
+      <ul key={activeFilter} className="arrive divide-y divide-rule border-b border-rule">
         {filtered.map((room) => {
           const drawn = room.status === 'drawn'
           return (
-            <li key={room.id} data-theme={room.theme}>
+            <li
+              key={room.id}
+              data-theme={room.theme}
+              className="flex items-center transition-colors hover:bg-cherry/[.035]"
+            >
               <Link
                 href={`/room/${room.id}`}
-                className="group flex items-center gap-4 py-6 transition-colors hover:bg-cherry/[.035] sm:gap-7 sm:px-4"
+                className={`group flex min-w-0 grow items-center gap-4 py-6 sm:gap-7 sm:pl-4 ${room.isOwner ? 'sm:pr-2' : 'sm:pr-4'}`}
               >
                 <Image
                   src={`/${room.theme}.webp`}
@@ -311,11 +323,70 @@ function Rooms({ rooms }: { rooms: RoomSummary[] }) {
                   <ArrowIcon className="size-6 transition-transform group-hover:translate-x-1" />
                 </span>
               </Link>
+              {room.isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setDeleting(room)}
+                  aria-label={`Delete ${room.name}`}
+                  title="Delete room"
+                  className="mr-1 grid size-10 shrink-0 place-items-center rounded-sm text-muted/75 transition-colors hover:bg-cherry/8 hover:text-cherry sm:mr-3"
+                >
+                  <TrashIcon className="size-4.5" />
+                </button>
+              )}
             </li>
           )
         })}
       </ul>
+      {deleting && <DeleteRoomDialog room={deleting} onClose={() => setDeleting(null)} />}
     </section>
+  )
+}
+
+function DeleteRoomDialog({ room, onClose }: { room: RoomSummary; onClose: () => void }) {
+  const router = useRouter()
+  const { state, busy, onSubmit } = useFormAction(deleteRoomAction)
+  useEffect(() => {
+    if (!state.success) return
+    router.refresh()
+    onClose()
+  }, [state.success, router, onClose])
+
+  return (
+    <div data-theme={room.theme}>
+      <Panel onClose={onClose} busy={busy}>
+        <PanelHeading
+          art="present"
+          title={
+            <>
+              Delete <em className="text-cherry">room?</em>
+            </>
+          }
+        >
+          Delete <strong className="text-ink">{room.name}</strong>? All participants, wishlists, and
+          Secret Santa notes will be permanently removed. This can’t be undone.
+        </PanelHeading>
+        <form onSubmit={onSubmit} aria-busy={busy} className="mt-6 grid gap-4 text-center">
+          <input name="roomID" type="hidden" value={room.id} />
+          <button className="primary-button w-full" disabled={busy}>
+            {busy ? <ChristmasLoader label="Deleting…" /> : 'Delete room'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="ink-link justify-self-center text-sm font-semibold"
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          {state.message && !busy && (
+            <p role="alert" className="text-sm text-cherry">
+              {state.message}
+            </p>
+          )}
+        </form>
+      </Panel>
+    </div>
   )
 }
 

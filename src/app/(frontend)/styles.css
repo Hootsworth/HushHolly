@@ -55,6 +55,9 @@
   fieldset {
     min-width: 0;
   }
+  textarea {
+    resize: none;
+  }
   input[type='date'] {
     min-height: 46px;
   }

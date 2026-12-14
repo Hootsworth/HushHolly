@@ -3,8 +3,9 @@
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { editRoomAction } from '@/app/(frontend)/actions'
+import { deleteRoomAction, editRoomAction } from '@/app/(frontend)/actions'
 import { themes, type Theme, type Pair } from '@/lib/exchange'
+import { TrashIcon } from './Icons'
 import Panel, { PanelActions, PanelHeading } from './Panel'
 import ChristmasLoader from './ChristmasLoader'
 
@@ -135,6 +136,7 @@ function Editor({
   const [first, setFirst] = useState('')
   const [second, setSecond] = useState('')
   const [remove, setRemove] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
@@ -143,6 +145,9 @@ function Editor({
   useEffect(() => {
     if (!remove) setError('')
   }, [remove])
+  useEffect(() => {
+    if (!confirmDelete) setError('')
+  }, [confirmDelete])
   async function save(data: FormData) {
     setBusy(true)
     setError('')
@@ -158,6 +163,23 @@ function Editor({
     router.refresh()
     close()
   }
+  async function removeRoom() {
+    setBusy(true)
+    setError('')
+    const data = new FormData()
+    data.set('roomID', room.id)
+    const result = await deleteRoomAction({ success: false, message: '' }, data).catch(() => ({
+      success: false,
+      message: 'Connection lost. Try again.',
+    }))
+    if (!result.success) {
+      setBusy(false)
+      return setError(result.message)
+    }
+    close()
+    router.replace('/')
+    router.refresh()
+  }
   return (
     <Panel wide busy={busy} onClose={close}>
       <PanelHeading
@@ -172,10 +194,13 @@ function Editor({
         className="mt-5 grid grid-cols-1 gap-4"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!remove) void save(new FormData(event.currentTarget))
+          if (!remove && !confirmDelete) void save(new FormData(event.currentTarget))
         }}
       >
-        <fieldset className="grid min-w-0 grid-cols-1 gap-4" disabled={busy || !!remove}>
+        <fieldset
+          className="grid min-w-0 grid-cols-1 gap-4"
+          disabled={busy || !!remove || confirmDelete}
+        >
           <RoomFields room={room} />
           <label>
             <span className="form-label">Group reminder</span>
@@ -201,7 +226,7 @@ function Editor({
                 />{' '}
                 Pause invitations
               </label>
-              <section className="border-y border-rule py-4">
+              <section className="border-t border-rule pt-4">
                 <h3 className="font-display text-2xl tracking-tight">Draw restrictions</h3>
                 <p className="mt-1 text-sm text-muted">
                   Excluded pairs can’t draw each other. Only you see these rules.
@@ -267,7 +292,7 @@ function Editor({
                 )}
               </section>
               {people.length > 1 && (
-                <details className="group">
+                <details className="group border-t border-rule pt-4">
                   <summary className="flex min-h-10 items-center justify-between text-sm font-semibold text-cherry">
                     Manage participants
                     <span
@@ -296,6 +321,16 @@ function Editor({
               )}
             </>
           )}
+          <div className="border-t border-rule pt-4">
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="ink-link inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-cherry"
+            >
+              <TrashIcon className="size-4" />
+              Delete this room
+            </button>
+          </div>
         </fieldset>
         {remove && (
           <div className="border border-cherry/40 bg-cherry/5 p-4 text-sm" role="alert">
@@ -318,12 +353,39 @@ function Editor({
             </div>
           </div>
         )}
+        {confirmDelete && (
+          <div className="border border-cherry/40 bg-cherry/5 p-4 text-sm" role="alert">
+            <p>
+              Delete <strong>{room.name}</strong>? All participants, wishlists, and Secret Santa
+              notes will be permanently removed. This can’t be undone.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-5 font-bold">
+              <button
+                disabled={busy}
+                type="button"
+                className="min-h-10 text-cherry"
+                onClick={() => void removeRoom()}
+              >
+                {busy ? <ChristmasLoader label="Deleting…" /> : 'Delete room'}
+              </button>
+              <button
+                autoFocus
+                type="button"
+                className="min-h-10"
+                disabled={busy}
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-sm text-cherry">
             {error}
           </p>
         )}
-        {!remove && (
+        {!remove && !confirmDelete && (
           <PanelActions>
             <button className="primary-button w-full" disabled={busy}>
               {busy ? <ChristmasLoader label="Saving…" /> : 'Save changes'}

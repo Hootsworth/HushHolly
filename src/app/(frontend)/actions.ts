@@ -365,6 +365,44 @@ export async function editRoomAction(_state: ActionState, form: FormData): Promi
   }
 }
 
+export async function deleteRoomAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getCurrentUser()
+  if (!user) return initialError('Please sign in again.')
+
+  const roomID = text(formData, 'roomID', 100)
+  if (!roomID) return initialError('Room not found.')
+
+  try {
+    const payload = await getPayload({ config })
+    const room = await payload.findByID({
+      collection: 'rooms',
+      id: roomID,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+
+    if (relationID(room.owner) !== user.id) {
+      return initialError('Only the host can delete this room.')
+    }
+
+    await payload.delete({
+      collection: 'rooms',
+      id: room.id,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+
+    return { success: true, message: 'Room deleted.' }
+  } catch {
+    return initialError("We couldn't delete this room. Try again.")
+  }
+}
+
 export async function mailAction(form: FormData): Promise<ActionState> {
   const user = await getCurrentUser()
   if (!user) return initialError('Please sign in again.')

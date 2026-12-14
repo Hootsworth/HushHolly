@@ -14,10 +14,11 @@ const roomMemberRead: Access = ({ req }) => {
 const participantUpdate: Access = ({ req }) => {
   if (!isAppUser(req.user)) return false
 
-  if (req.context?.drawRoomID) {
+  const manageRoomID = req.context?.drawRoomID ?? req.context?.deleteRoomID
+  if (manageRoomID) {
     const query: Where = {
       and: [
-        { room: { equals: String(req.context.drawRoomID) } },
+        { room: { equals: String(manageRoomID) } },
         { 'room.owner': { equals: req.user.id } },
       ],
     }
@@ -30,12 +31,23 @@ const participantUpdate: Access = ({ req }) => {
   return query
 }
 
+const participantDelete: Access = ({ req }) => {
+  if (!isAppUser(req.user) || typeof req.context?.deleteRoomID !== 'string') return false
+  const query: Where = {
+    and: [
+      { room: { equals: req.context.deleteRoomID } },
+      { 'room.owner': { equals: req.user.id } },
+    ],
+  }
+  return query
+}
+
 export const Participants: CollectionConfig = {
   slug: 'participants',
   access: {
     admin: () => false,
     create: ({ req }) => isAppUser(req.user),
-    delete: () => false,
+    delete: participantDelete,
     read: roomMemberRead,
     update: participantUpdate,
   },
@@ -179,7 +191,7 @@ export const Participants: CollectionConfig = {
         create: () => false,
         read: ({ req, doc }) =>
           isAppUser(req.user) && relationID(doc?.user) === String(req.user.id),
-        update: ({ req }) => Boolean(req.context?.drawRoomID),
+        update: ({ req }) => Boolean(req.context?.drawRoomID || req.context?.deleteRoomID),
       },
     },
   ],
