@@ -1,7 +1,7 @@
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import { getCurrentUser } from '@/lib/app-auth'
-import { relationIDs } from '@/lib/ids'
+import { relationID, relationIDs } from '@/lib/ids'
 import Dashboard from '@/components/Dashboard'
 
 export default async function HomePage() {
@@ -23,6 +23,8 @@ export default async function HomePage() {
       viewer={{
         name: user.name || 'Friend',
         rooms: rooms.docs.map((room) => ({
+          budget: room.budget ?? null,
+          isOwner: relationID(room.owner) === user.id,
           date: room.exchangeDate || null,
           id: String(room.id),
           memberCount: relationIDs(room.members).length,
