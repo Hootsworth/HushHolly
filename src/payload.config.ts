@@ -17,10 +17,13 @@ const mongoURL =
   process.env.DATABASE_URL ||
   process.env.MONGODB_URI ||
   process.env.MONGO_URI ||
+  process.env.MONGO_URL ||
   process.env.HUSHHOLLY_MONGODB_URI ||
   process.env.HUSHHOLLY_MONGO_URI ||
   Object.entries(process.env).find(
-    ([key, value]) => Boolean(value) && /(_MONGO(?:DB)?_URI|_MONGODB_URL)$/i.test(key),
+    ([, value]) =>
+      typeof value === 'string' &&
+      (value.startsWith('mongodb://') || value.startsWith('mongodb+srv://')),
   )?.[1] ||
   ''
 
