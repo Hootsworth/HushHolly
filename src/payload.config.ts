@@ -13,6 +13,17 @@ import { SantaNotes } from './collections/SantaNotes'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const mongoURL =
+  process.env.DATABASE_URL ||
+  process.env.MONGODB_URI ||
+  process.env.MONGO_URI ||
+  process.env.HUSHHOLLY_MONGODB_URI ||
+  process.env.HUSHHOLLY_MONGO_URI ||
+  Object.entries(process.env).find(
+    ([key, value]) => Boolean(value) && /(_MONGO(?:DB)?_URI|_MONGODB_URL)$/i.test(key),
+  )?.[1] ||
+  ''
+
 export default buildConfig({
   admin: {
     user: Admins.slug,
@@ -22,7 +33,7 @@ export default buildConfig({
   },
   collections: [Admins, Users, Rooms, Participants, SantaNotes],
   db: mongooseAdapter({
-    url: process.env.DATABASE_URL || process.env.MONGODB_URI || '',
+    url: mongoURL,
   }),
   editor: lexicalEditor(),
   i18n: {
