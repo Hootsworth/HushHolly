@@ -1,4 +1,4 @@
-import { mongooseAdapter } from '@payloadcms/db-mongodb'
+import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { en as adminLanguage } from '@payloadcms/translations/languages/en'
 import path from 'path'
@@ -13,19 +13,35 @@ import { SantaNotes } from './collections/SantaNotes'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-const mongoURL =
-  process.env.DATABASE_URL ||
-  process.env.MONGODB_URI ||
-  process.env.MONGO_URI ||
-  process.env.MONGO_URL ||
-  process.env.HUSHHOLLY_MONGODB_URI ||
-  process.env.HUSHHOLLY_MONGO_URI ||
-  Object.entries(process.env).find(
-    ([, value]) =>
-      typeof value === 'string' &&
-      (value.startsWith('mongodb://') || value.startsWith('mongodb+srv://')),
-  )?.[1] ||
-  ''
+const isPostgresURL = (value: string | undefined): value is string =>
+  typeof value === 'string' &&
+  (value.startsWith('postgres://') || value.startsWith('postgresql://'))
+
+const preferDirect =
+  process.env.PAYLOAD_DB_PUSH === 'true' || process.env.PAYLOAD_DB_MIGRATE === 'true'
+
+const envEntries = Object.entries(process.env)
+const directPostgresURL =
+  [
+    process.env.DATABASE_URL_UNPOOLED,
+    process.env.POSTGRES_URL_NON_POOLING,
+    ...envEntries
+      .filter(([key, value]) => /UNPOOLED|NON_POOLING/i.test(key) && isPostgresURL(value))
+      .map(([, value]) => value),
+  ].find(isPostgresURL) || ''
+
+const pooledPostgresURL =
+  [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    ...envEntries
+      .filter(([key, value]) => !/UNPOOLED|NON_POOLING/i.test(key) && isPostgresURL(value))
+      .map(([, value]) => value),
+  ].find(isPostgresURL) || ''
+
+const postgresURL = preferDirect
+  ? directPostgresURL || pooledPostgresURL
+  : pooledPostgresURL || directPostgresURL
 
 export default buildConfig({
   admin: {
@@ -35,8 +51,14 @@ export default buildConfig({
     },
   },
   collections: [Admins, Users, Rooms, Participants, SantaNotes],
-  db: mongooseAdapter({
-    url: mongoURL,
+  db: postgresAdapter({
+    idType: 'uuid',
+    migrationDir: path.resolve(dirname, 'migrations'),
+    pool: {
+      connectionString: postgresURL,
+      max: 5,
+    },
+    push: process.env.NODE_ENV !== 'production' || process.env.PAYLOAD_DB_PUSH === 'true',
   }),
   editor: lexicalEditor(),
   i18n: {

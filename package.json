@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next dev --port ${PORT:-3000} --hostname ${FIGMA_DEV_SERVER_HOST:-0.0.0.0}",
-    "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload build",
+    "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" node scripts/vercel-db.mjs && NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload build",
     "start": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" next start",
     "format": "oxfmt",
     "generate:importmap": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload generate:importmap",
@@ -13,7 +13,7 @@
     "payload": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --no-deprecation\" payload"
   },
   "dependencies": {
-    "@payloadcms/db-mongodb": "4.0.0-beta.12",
+    "@payloadcms/db-postgres": "4.0.0-beta.12",
     "@payloadcms/next": "4.0.0-beta.12",
     "@payloadcms/richtext-lexical": "4.0.0-beta.12",
     "@payloadcms/translations": "4.0.0-beta.12",
