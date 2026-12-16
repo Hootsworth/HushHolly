@@ -65,13 +65,17 @@ export async function sendDrawEmails({
   exchangeDate,
   budget,
   recipients,
-}: SendDrawEmailsInput): Promise<{ sent: number; skipped: boolean }> {
+}: SendDrawEmailsInput): Promise<{ sent: number; skipped: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey || recipients.length === 0) {
     if (!apiKey) {
       console.warn('[email] RESEND_API_KEY is not set; skipping draw notification emails.')
     }
-    return { sent: 0, skipped: true }
+    return {
+      sent: 0,
+      skipped: true,
+      error: !apiKey ? 'Email sending is not configured yet.' : 'No participant emails found.',
+    }
   }
 
   const resend = new Resend(apiKey)
@@ -154,11 +158,13 @@ export async function sendDrawEmails({
   })
 
   let sent = 0
+  let firstError: string | undefined
   for (let i = 0; i < messages.length; i += 100) {
     const batch = messages.slice(i, i + 100)
     const { data, error } = await resend.batch.send(batch)
     if (error) {
       console.error('[email] Failed to send Resend batch:', error)
+      firstError ??= error.message || 'Could not send emails via Resend.'
     } else if (data?.data) {
       sent += data.data.length
     } else {
@@ -166,5 +172,5 @@ export async function sendDrawEmails({
     }
   }
 
-  return { sent, skipped: false }
+  return { sent, skipped: false, error: firstError }
 }

@@ -3,8 +3,8 @@
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, useTransition } from 'react'
-import { drawNamesAction } from '@/app/(frontend)/actions'
-import { ArrowIcon, CalendarIcon, GiftIcon, LockIcon, UsersIcon } from './Icons'
+import { drawNamesAction, sendDrawEmailsAction } from '@/app/(frontend)/actions'
+import { ArrowIcon, CalendarIcon, GiftIcon, LockIcon, MailIcon, UsersIcon } from './Icons'
 import ChristmasLoader from './ChristmasLoader'
 import Panel, { PanelHeading } from './Panel'
 import Wishlist, { GiftList, type GiftNotes } from './Wishlist'
@@ -200,8 +200,8 @@ export default function RoomExperience({
               </li>
             ))}
           </ul>
-          {!drawn &&
-            (room.isOwner ? (
+          {!drawn ? (
+            room.isOwner ? (
               <Draw
                 roomID={room.id}
                 count={participants.length}
@@ -213,7 +213,10 @@ export default function RoomExperience({
                 Your host will draw names once everyone has joined. Refresh the group to check for
                 your match.
               </p>
-            ))}
+            )
+          ) : (
+            room.isOwner && <NotifyGroup roomID={room.id} count={participants.length} />
+          )}
         </aside>
       </div>
     </div>
@@ -419,6 +422,98 @@ function Match({
           ) : (
             <MatchEnvelope roomName={room.name} onUnwrap={() => setUnwrapped(true)} />
           )}
+        </Panel>
+      )}
+    </div>
+  )
+}
+
+function NotifyGroup({ roomID, count }: { roomID: string; count: number }) {
+  const [confirm, setConfirm] = useState(false)
+  const [busy, start] = useTransition()
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+
+  function openConfirm() {
+    setError('')
+    setConfirm(true)
+  }
+
+  return (
+    <div className="mt-7">
+      <h3 className="font-display text-[26px] tracking-tight">Send match emails</h3>
+      <p className="mt-1.5 text-[15px] leading-relaxed text-muted">
+        Email everyone a private link to unwrap their match and see their wishlist.
+      </p>
+      <button
+        type="button"
+        className="secondary-button mt-5 w-full"
+        disabled={busy}
+        onClick={openConfirm}
+      >
+        <MailIcon className="size-5" /> Send match emails
+      </button>
+      {notice && (
+        <p role="status" className="arrive mt-3 text-sm font-semibold text-cherry">
+          {notice}
+        </p>
+      )}
+      {confirm && (
+        <Panel onClose={() => setConfirm(false)} busy={busy}>
+          <PanelHeading
+            art="invite"
+            title={
+              <>
+                Send match <em className="text-cherry">emails?</em>
+              </>
+            }
+          >
+            All {count} {count === 1 ? 'person' : 'people'} will receive an email with a private
+            link to reveal their Secret Santa match.
+          </PanelHeading>
+          <form
+            aria-busy={busy}
+            className="mt-6 grid gap-4 text-center"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (busy) return
+              const data = new FormData(event.currentTarget)
+              setError('')
+              setNotice('')
+              start(async () => {
+                const res = await sendDrawEmailsAction({ success: false, message: '' }, data).catch(
+                  () => ({
+                    success: false,
+                    message: 'Connection lost. Check your connection and try again.',
+                  }),
+                )
+                if (!res.success) {
+                  setError(res.message)
+                  return
+                }
+                setNotice(res.message)
+                setConfirm(false)
+              })
+            }}
+          >
+            <input name="roomID" type="hidden" value={roomID} />
+            <button className="primary-button w-full" disabled={busy}>
+              {busy ? <ChristmasLoader label="Sending emails…" /> : 'Send emails'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              className="ink-link justify-self-center text-sm font-semibold"
+              onClick={() => setConfirm(false)}
+            >
+              Cancel
+            </button>
+            {error && (
+              <p role="alert" className="text-sm text-cherry">
+                {error}
+              </p>
+            )}
+          </form>
         </Panel>
       )}
     </div>

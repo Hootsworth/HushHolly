@@ -253,6 +253,54 @@ export async function updatePreferencesAction(
   }
 }
 
+async function dispatchRoomDrawEmails(
+  payload: Awaited<ReturnType<typeof getPayload>>,
+  room: {
+    id: string | number
+    name: string
+    theme?: 'sleigh' | 'cabin' | 'snow' | null
+    exchangeDate?: string | null
+    budget?: number | null
+    members?: unknown
+  },
+  user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
+) {
+  const participantsResult = await payload.find({
+    collection: 'participants',
+    where: { room: { equals: room.id } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: false,
+    user,
+  })
+  const memberIDs = new Set(relationIDs(room.members))
+  const active = participantsResult.docs.filter((p) => memberIDs.has(relationID(p.user)))
+  const userIDs = [...new Set(active.map((p) => relationID(p.user)).filter(Boolean))]
+  if (!userIDs.length) {
+    return { sent: 0, skipped: true, error: 'No active participants found.' }
+  }
+  const usersResult = await payload.find({
+    collection: 'users',
+    where: { id: { in: userIDs } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+  })
+  const emailByUserId = new Map(usersResult.docs.map((u) => [String(u.id), u.email]))
+  const recipients = active.flatMap((p) => {
+    const email = emailByUserId.get(relationID(p.user))
+    return email ? [{ email, displayName: p.displayName }] : []
+  })
+  return sendDrawEmails({
+    roomId: String(room.id),
+    roomName: room.name,
+    theme: room.theme ?? 'sleigh',
+    exchangeDate: room.exchangeDate ?? null,
+    budget: room.budget ?? null,
+    recipients,
+  })
+}
+
 export async function drawNamesAction(
   _state: ActionState,
   formData: FormData,
@@ -295,40 +343,8 @@ export async function drawNamesAction(
 
     let sentCount = 0
     try {
-      const participantsResult = await payload.find({
-        collection: 'participants',
-        where: { room: { equals: room.id } },
-        depth: 0,
-        pagination: false,
-        overrideAccess: false,
-        user,
-      })
-      const memberIDs = new Set(relationIDs(room.members))
-      const active = participantsResult.docs.filter((p) => memberIDs.has(relationID(p.user)))
-      const userIDs = [...new Set(active.map((p) => relationID(p.user)).filter(Boolean))]
-      if (userIDs.length) {
-        const usersResult = await payload.find({
-          collection: 'users',
-          where: { id: { in: userIDs } },
-          depth: 0,
-          pagination: false,
-          overrideAccess: true,
-        })
-        const emailByUserId = new Map(usersResult.docs.map((u) => [String(u.id), u.email]))
-        const recipients = active.flatMap((p) => {
-          const email = emailByUserId.get(relationID(p.user))
-          return email ? [{ email, displayName: p.displayName }] : []
-        })
-        const emailResult = await sendDrawEmails({
-          roomId: String(room.id),
-          roomName: room.name,
-          theme: room.theme ?? 'sleigh',
-          exchangeDate: room.exchangeDate ?? null,
-          budget: room.budget ?? null,
-          recipients,
-        })
-        sentCount = emailResult.sent
-      }
+      const emailResult = await dispatchRoomDrawEmails(payload, room, user)
+      sentCount = emailResult.sent
     } catch (emailError) {
       console.error('[drawNamesAction] Draw succeeded, email dispatch failed:', emailError)
     }
@@ -343,6 +359,47 @@ export async function drawNamesAction(
   } catch (error) {
     if (error instanceof APIError && error.status === 409) return initialError(error.message)
     return initialError("We couldn't draw names. Check the group and restrictions.")
+  }
+}
+
+export async function sendDrawEmailsAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getCurrentUser()
+  if (!user) return initialError('Please sign in again.')
+
+  const roomID = text(formData, 'roomID', 100)
+  if (!roomID) return initialError('Room not found.')
+
+  try {
+    const payload = await getPayload({ config })
+    const room = await payload.findByID({
+      collection: 'rooms',
+      id: roomID,
+      depth: 0,
+      overrideAccess: false,
+      user,
+    })
+
+    if (relationID(room.owner) !== String(user.id)) {
+      return initialError('Only the host can send match emails.')
+    }
+    if (room.status !== 'drawn') {
+      return initialError('Draw names before sending match emails.')
+    }
+
+    const emailResult = await dispatchRoomDrawEmails(payload, room, user)
+    if (emailResult.skipped || emailResult.sent === 0) {
+      return initialError(emailResult.error || "We couldn't send match emails right now.")
+    }
+
+    return {
+      success: true,
+      message: `Match emails sent to ${emailResult.sent} ${emailResult.sent === 1 ? 'person' : 'people'}.`,
+    }
+  } catch {
+    return initialError("We couldn't send match emails. Try again.")
   }
 }
 
