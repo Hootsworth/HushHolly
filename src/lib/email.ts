@@ -1,6 +1,5 @@
 import 'server-only'
 
-import { Resend } from 'resend'
 import type { Theme } from './exchange'
 
 type DrawEmailRecipient = {
@@ -58,42 +57,33 @@ function formatDetails(exchangeDate: string | null, budget: number | null) {
   return parts
 }
 
-export async function sendDrawEmails({
-  roomId,
-  roomName,
-  theme,
-  exchangeDate,
-  budget,
-  recipients,
-}: SendDrawEmailsInput): Promise<{ sent: number; skipped: boolean; error?: string }> {
-  const apiKey = process.env.RESEND_API_KEY
-  if (!apiKey || recipients.length === 0) {
-    if (!apiKey) {
-      console.warn('[email] RESEND_API_KEY is not set; skipping draw notification emails.')
-    }
+function parseSender(raw: string): { name: string; email: string } {
+  const match = /^(.+?)\s*<([^>]+)>$/.exec(raw.trim())
+  if (match) {
     return {
-      sent: 0,
-      skipped: true,
-      error: !apiKey ? 'Email sending is not configured yet.' : 'No participant emails found.',
+      name: match[1].trim().replace(/^["']|["']$/g, '') || 'Hush Holly',
+      email: match[2].trim(),
     }
   }
+  return { name: 'Hush Holly', email: raw.trim() }
+}
 
-  const resend = new Resend(apiKey)
-  const from = process.env.RESEND_FROM_EMAIL || 'Hush Holly <onboarding@resend.dev>'
-  const baseUrl = resolveBaseUrl()
-  const revealUrl = `${baseUrl}/room/${encodeURIComponent(roomId)}?reveal=1`
-  const accent = themeAccent[theme] ?? themeAccent.sleigh
-  const details = formatDetails(exchangeDate, budget)
+function buildMessageBody(params: {
+  displayName: string
+  roomName: string
+  revealUrl: string
+  accent: string
+  details: string[]
+}) {
+  const { displayName, roomName, revealUrl, accent, details } = params
   const safeRoomName = escapeHtml(roomName)
   const safeUrl = escapeHtml(revealUrl)
+  const safeName = escapeHtml(displayName)
+  const detailsHtml = details.length
+    ? `<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#584944;">${details.map(escapeHtml).join(' &nbsp;&middot;&nbsp; ')}</p>`
+    : ''
 
-  const messages = recipients.map(({ email, displayName }) => {
-    const safeName = escapeHtml(displayName)
-    const detailsHtml = details.length
-      ? `<p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#584944;">${details.map(escapeHtml).join(' &nbsp;&middot;&nbsp; ')}</p>`
-      : ''
-
-    const html = `<!doctype html>
+  const htmlContent = `<!doctype html>
 <html lang="en">
   <body style="margin:0;padding:24px 12px;background-color:#fffbf3;color:#2b1d19;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#ffffff;border:1px solid #dccdc1;">
@@ -134,41 +124,108 @@ export async function sendDrawEmails({
   </body>
 </html>`
 
-    const textLines = [
-      `Hush Holly — ${roomName}`,
-      '',
-      `Hello ${displayName},`,
-      '',
-      `Names have been drawn for ${roomName}! Your Secret Santa match is ready.`,
-      ...(details.length ? ['', ...details] : []),
-      '',
-      'Open your secret envelope (you may be asked to sign in):',
-      revealUrl,
-      '',
-      'For your eyes only — keep the surprise!',
-    ]
+  const textContent = [
+    `Hush Holly — ${roomName}`,
+    '',
+    `Hello ${displayName},`,
+    '',
+    `Names have been drawn for ${roomName}! Your Secret Santa match is ready.`,
+    ...(details.length ? ['', ...details] : []),
+    '',
+    'Open your secret envelope (you may be asked to sign in):',
+    revealUrl,
+    '',
+    'For your eyes only — keep the surprise!',
+  ].join('\n')
 
+  return { htmlContent, textContent }
+}
+
+export async function sendDrawEmails({
+  roomId,
+  roomName,
+  theme,
+  exchangeDate,
+  budget,
+  recipients,
+}: SendDrawEmailsInput): Promise<{ sent: number; skipped: boolean; error?: string }> {
+  const apiKey = process.env.BREVO_API_KEY
+  if (!apiKey || recipients.length === 0) {
+    if (!apiKey) {
+      console.warn('[email] BREVO_API_KEY is not set; skipping draw notification emails.')
+    }
     return {
-      from,
-      to: [email],
-      subject: `Names are drawn for ${roomName} — open your Secret Santa match`,
-      html,
-      text: textLines.join('\n'),
+      sent: 0,
+      skipped: true,
+      error: !apiKey ? 'Email sending is not configured yet.' : 'No participant emails found.',
+    }
+  }
+
+  const sender = parseSender(process.env.BREVO_FROM_EMAIL || 'Hush Holly <info@singulr.tech>')
+  const baseUrl = resolveBaseUrl()
+  const revealUrl = `${baseUrl}/room/${encodeURIComponent(roomId)}?reveal=1`
+  const accent = themeAccent[theme] ?? themeAccent.sleigh
+  const details = formatDetails(exchangeDate, budget)
+  const subject = `Names are drawn for ${roomName} — open your Secret Santa match`
+
+  const fallbackBody = buildMessageBody({
+    displayName: 'friend',
+    roomName,
+    revealUrl,
+    accent,
+    details,
+  })
+
+  const versions = recipients.map(({ email, displayName }) => {
+    const body = buildMessageBody({
+      displayName,
+      roomName,
+      revealUrl,
+      accent,
+      details,
+    })
+    return {
+      to: [{ email, name: displayName }],
+      htmlContent: body.htmlContent,
+      textContent: body.textContent,
     }
   })
 
   let sent = 0
   let firstError: string | undefined
-  for (let i = 0; i < messages.length; i += 100) {
-    const batch = messages.slice(i, i + 100)
-    const { data, error } = await resend.batch.send(batch)
-    if (error) {
-      console.error('[email] Failed to send Resend batch:', error)
-      firstError ??= error.message || 'Could not send emails via Resend.'
-    } else if (data?.data) {
-      sent += data.data.length
-    } else {
-      sent += batch.length
+
+  for (let i = 0; i < versions.length; i += 500) {
+    const chunk = versions.slice(i, i + 500)
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        signal: AbortSignal.timeout(10000),
+        headers: {
+          accept: 'application/json',
+          'api-key': apiKey,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender,
+          subject,
+          htmlContent: fallbackBody.htmlContent,
+          textContent: fallbackBody.textContent,
+          messageVersions: chunk,
+        }),
+      })
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { message?: string } | null
+        const message = body?.message || `Brevo returned HTTP ${response.status}.`
+        console.error('[email] Brevo send failed:', response.status, message)
+        firstError ??= message
+      } else {
+        sent += chunk.length
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not reach Brevo.'
+      console.error('[email] Brevo request failed:', err)
+      firstError ??= message
     }
   }
 
