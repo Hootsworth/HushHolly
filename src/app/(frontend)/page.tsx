@@ -1,12 +1,24 @@
 import config from '@payload-config'
+import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 import { getCurrentUser } from '@/lib/app-auth'
 import { relationID, relationIDs } from '@/lib/ids'
 import Dashboard from '@/components/Dashboard'
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>
+}) {
+  const { next } = await searchParams
+  const safeNext =
+    typeof next === 'string' && /^\/room\/[a-zA-Z0-9-]+(?:\?reveal=1)?$/.test(next)
+      ? next
+      : undefined
+
   const user = await getCurrentUser()
-  if (!user) return <Dashboard viewer={null} />
+  if (!user) return <Dashboard viewer={null} nextPath={safeNext} />
+  if (safeNext) redirect(safeNext)
 
   const payload = await getPayload({ config })
   const rooms = await payload.find({

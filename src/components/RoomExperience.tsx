@@ -12,6 +12,7 @@ import { RoomSettings, type RoomDetails } from './RoomSettings'
 import Invitation from './Invitation'
 import { Questions } from './SantaMail'
 import { GiftTag, Snowfall } from './GiftTag'
+import MatchEnvelope from './MatchEnvelope'
 import { useFormAction } from './useFormAction'
 
 type Participant = {
@@ -26,9 +27,11 @@ type Participant = {
 export default function RoomExperience({
   room,
   participants,
+  autoReveal = false,
 }: {
   room: RoomDetails
   participants: Participant[]
+  autoReveal?: boolean
 }) {
   const router = useRouter()
   const [refreshing, startRefresh] = useTransition()
@@ -100,6 +103,7 @@ export default function RoomExperience({
               match={current?.assignedTo}
               refresh={refresh}
               refreshing={refreshing}
+              autoReveal={autoReveal}
             />
           ) : (
             <Invitation code={room.code} name={room.name} paused={room.paused} />
@@ -312,16 +316,34 @@ function Match({
   match,
   refresh,
   refreshing,
+  autoReveal = false,
 }: {
   room: RoomDetails
   match: Participant['assignedTo'] | undefined
   refresh: () => void
   refreshing: boolean
+  autoReveal?: boolean
 }) {
-  const [revealed, setRevealed] = useState(false)
+  const [open, setOpen] = useState(Boolean(autoReveal && match))
+  const [unwrapped, setUnwrapped] = useState(false)
+
+  function closeMatch() {
+    setOpen(false)
+    setUnwrapped(false)
+  }
+
+  useEffect(() => {
+    if (autoReveal && match) {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
+  }, [autoReveal, match])
+
   useEffect(() => {
     function hideMatch() {
-      if (document.hidden) setRevealed(false)
+      if (document.hidden) {
+        setOpen(false)
+        setUnwrapped(false)
+      }
     }
     document.addEventListener('visibilitychange', hideMatch)
     return () => document.removeEventListener('visibilitychange', hideMatch)
@@ -346,7 +368,11 @@ function Match({
         </h2>
         <button
           className="mt-1 flex min-h-10 items-center gap-2 border-b border-paper py-1 text-sm font-bold transition-transform hover:translate-x-1 focus-visible:outline-paper"
-          onClick={() => (match ? setRevealed(true) : refresh())}
+          onClick={() => {
+            if (!match) return refresh()
+            setUnwrapped(false)
+            setOpen(true)
+          }}
           disabled={refreshing}
           aria-haspopup={match ? 'dialog' : undefined}
         >
@@ -360,33 +386,39 @@ function Match({
           )}
         </button>
       </div>
-      {revealed && match && (
-        <Panel wide onClose={() => setRevealed(false)}>
-          <Snowfall />
-          <PanelHeading
-            art="present"
-            title={
-              <>
-                <span className="caption mb-2 block">You’re giving to</span>
-                <em className="block text-5xl text-cherry">{match.displayName}</em>
-              </>
-            }
-          />
-          <div className="arrive mt-6 border-t border-dashed border-cherry/40 pt-6 text-ink [animation-delay:140ms]">
-            {match.links.length || match.wishes || match.favorites || match.avoid ? (
-              <GiftList notes={match} roomID={room.id} />
-            ) : (
-              <p className="text-center text-muted">
-                No gift ideas yet. Check back when they’ve added their wishes.
-              </p>
-            )}
-          </div>
-          <Questions asking roomID={room.id} questions={match.mail.questions} />
-          <GiftTag name={match.displayName} theme={room.theme} />
-          <button className="secondary-button mt-5 w-full" onClick={() => setRevealed(false)}>
-            <LockIcon className="size-4" />
-            Hide match
-          </button>
+      {open && match && (
+        <Panel wide onClose={closeMatch}>
+          {unwrapped ? (
+            <>
+              <Snowfall />
+              <PanelHeading
+                art="present"
+                title={
+                  <>
+                    <span className="caption mb-2 block">You’re giving to</span>
+                    <em className="block text-5xl text-cherry">{match.displayName}</em>
+                  </>
+                }
+              />
+              <div className="arrive mt-6 border-t border-dashed border-cherry/40 pt-6 text-ink [animation-delay:140ms]">
+                {match.links.length || match.wishes || match.favorites || match.avoid ? (
+                  <GiftList notes={match} roomID={room.id} />
+                ) : (
+                  <p className="text-center text-muted">
+                    No gift ideas yet. Check back when they’ve added their wishes.
+                  </p>
+                )}
+              </div>
+              <Questions asking roomID={room.id} questions={match.mail.questions} />
+              <GiftTag name={match.displayName} theme={room.theme} />
+              <button className="secondary-button mt-5 w-full" onClick={closeMatch}>
+                <LockIcon className="size-4" />
+                Hide match
+              </button>
+            </>
+          ) : (
+            <MatchEnvelope roomName={room.name} onUnwrap={() => setUnwrapped(true)} />
+          )}
         </Panel>
       )}
     </div>

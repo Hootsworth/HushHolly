@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import Image from 'next/image'
+import { fetchLinkPreviewAction } from '@/app/(frontend)/actions'
 import { webLink, type Wish, type Mail } from '@/lib/exchange'
+import ChristmasLoader from './ChristmasLoader'
 import { ReactionRow } from './SantaMail'
-import { ArrowIcon } from './Icons'
+import { ArrowIcon, SparkleIcon } from './Icons'
 
 function Thumbnail({ url }: { url: string }) {
   const [failed, setFailed] = useState(false)
@@ -53,8 +55,82 @@ export function Products({ links, mail, roomID }: { links: Wish[]; mail: Mail; r
   )
 }
 
+type EditableWish = {
+  key: string
+  title: string
+  link: string
+  image: string
+  priceText: string
+  loading: boolean
+  status: string
+}
+
+function toEditable(item: Wish): EditableWish {
+  return {
+    key: item.key,
+    title: item.title,
+    link: item.link,
+    image: item.image,
+    priceText: item.price !== null ? String(item.price) : '',
+    loading: false,
+    status: '',
+  }
+}
+
 export function LinkEditor({ initial }: { initial: Wish[] }) {
-  const [items, setItems] = useState(initial)
+  const [items, setItems] = useState<EditableWish[]>(() => initial.map(toEditable))
+
+  function patchItem(key: string, updater: (item: EditableWish) => EditableWish) {
+    setItems((prev) => prev.map((entry) => (entry.key === key ? updater(entry) : entry)))
+  }
+
+  async function runAutoFill(key: string, url: string, overwriteExisting: boolean) {
+    const valid = webLink(url.trim())
+    if (!valid) {
+      if (overwriteExisting) {
+        patchItem(key, (entry) => ({
+          ...entry,
+          status: 'Enter a valid HTTPS product link first.',
+        }))
+      }
+      return
+    }
+
+    patchItem(key, (entry) => ({
+      ...entry,
+      loading: true,
+      status: '',
+    }))
+
+    const result = await fetchLinkPreviewAction(valid).catch(() => ({
+      ok: false as const,
+      note: "Couldn't read details from that page — you can fill them in manually.",
+    }))
+
+    patchItem(key, (entry) => {
+      if (!result.ok) {
+        return { ...entry, loading: false, status: result.note }
+      }
+      const nextTitle = overwriteExisting || !entry.title ? result.title || entry.title : entry.title
+      const nextImage = overwriteExisting || !entry.image ? result.image || entry.image : entry.image
+      const nextPrice =
+        overwriteExisting || !entry.priceText
+          ? result.price !== null
+            ? String(result.price)
+            : entry.priceText
+          : entry.priceText
+
+      return {
+        ...entry,
+        loading: false,
+        title: nextTitle,
+        image: nextImage,
+        priceText: nextPrice,
+        status: 'Auto-filled from link. You can edit any field below.',
+      }
+    })
+  }
+
   return (
     <fieldset className="min-w-0 sm:col-span-2">
       <legend className="form-label">Wishlist links</legend>
@@ -70,18 +146,64 @@ export function LinkEditor({ initial }: { initial: Wish[] }) {
               type="button"
               className="ink-link min-h-9 font-semibold text-cherry"
               aria-label={`Remove gift ${index + 1}`}
-              onClick={() => setItems(items.filter((i) => i !== item))}
+              onClick={() => setItems((prev) => prev.filter((i) => i.key !== item.key))}
             >
               Remove
             </button>
           </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <input
+              className="field"
+              aria-label="Product link"
+              type="url"
+              name="giftLink"
+              maxLength={2048}
+              value={item.link}
+              onChange={(event) => {
+                const value = event.target.value
+                patchItem(item.key, (entry) => ({ ...entry, link: value, status: '' }))
+              }}
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData('text').trim()
+                if (webLink(pasted)) {
+                  void runAutoFill(item.key, pasted, false)
+                }
+              }}
+              placeholder="Paste a product link (https://shop.com/product)"
+              required
+            />
+            <button
+              type="button"
+              disabled={item.loading || !webLink(item.link.trim())}
+              onClick={() => void runAutoFill(item.key, item.link, true)}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xs border border-cherry/45 bg-white px-3 text-sm font-semibold text-cherry transition hover:bg-cherry/5"
+            >
+              {item.loading ? (
+                <ChristmasLoader label="Fetching details…" />
+              ) : (
+                <>
+                  <SparkleIcon className="size-4" />
+                  Auto-fill
+                </>
+              )}
+            </button>
+          </div>
+          {item.status && (
+            <p className="text-xs text-muted" role="status">
+              {item.status}
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-2 min-[410px]:grid-cols-[minmax(0,1fr)_7rem]">
             <input
               className="field"
               aria-label="Gift name"
               name="giftTitle"
               maxLength={100}
-              defaultValue={item.title}
+              value={item.title}
+              onChange={(event) => {
+                const value = event.target.value
+                patchItem(item.key, (entry) => ({ ...entry, title: value }))
+              }}
               required
               placeholder="Gift name"
             />
@@ -93,20 +215,14 @@ export function LinkEditor({ initial }: { initial: Wish[] }) {
               max="100000"
               type="number"
               step="0.01"
-              defaultValue={item.price ?? ''}
+              value={item.priceText}
+              onChange={(event) => {
+                const value = event.target.value
+                patchItem(item.key, (entry) => ({ ...entry, priceText: value }))
+              }}
               placeholder="Price ($)"
             />
           </div>
-          <input
-            className="field"
-            aria-label="Product link"
-            type="url"
-            name="giftLink"
-            maxLength={2048}
-            defaultValue={item.link}
-            placeholder="https://shop.com/product"
-            required
-          />
           <div className="flex items-center gap-3">
             <input
               className="field"
@@ -115,15 +231,16 @@ export function LinkEditor({ initial }: { initial: Wish[] }) {
               type="url"
               placeholder="Image URL (optional)"
               maxLength={2048}
-              defaultValue={item.image}
-              onBlur={(event) =>
-                setItems(items.map((i) => (i === item ? { ...i, image: event.target.value } : i)))
-              }
+              value={item.image}
+              onChange={(event) => {
+                const value = event.target.value
+                patchItem(item.key, (entry) => ({ ...entry, image: value }))
+              }}
             />
             {item.image && <Thumbnail key={item.image} url={item.image} />}
           </div>
           <p className="text-xs text-muted">
-            Use HTTPS links. For a photo, paste the direct image address.
+            Paste an HTTPS link to auto-fill details, or edit any field manually.
           </p>
         </div>
       ))}
@@ -131,9 +248,17 @@ export function LinkEditor({ initial }: { initial: Wish[] }) {
         <button
           type="button"
           onClick={() =>
-            setItems([
-              ...items,
-              { key: crypto.randomUUID(), title: '', link: '', image: '', price: null },
+            setItems((prev) => [
+              ...prev,
+              {
+                key: crypto.randomUUID(),
+                title: '',
+                link: '',
+                image: '',
+                priceText: '',
+                loading: false,
+                status: '',
+              },
             ])
           }
           className="min-h-11 border border-dashed border-cherry/50 px-4 py-2 text-sm font-semibold text-cherry transition hover:bg-cherry/5"

@@ -11,9 +11,11 @@ import { useFormAction } from './useFormAction'
 export default function AuthPanel({
   intent,
   invited,
+  nextPath,
 }: {
   intent: 'create' | 'join' | 'login'
   invited: boolean
+  nextPath?: string
 }) {
   const [register, setRegister] = useState(intent !== 'login')
   const [email, setEmail] = useState('')
@@ -24,6 +26,7 @@ export default function AuthPanel({
       email={email}
       setEmail={setEmail}
       invited={invited}
+      nextPath={nextPath}
       switchForm={() => setRegister(!register)}
       intent={intent}
     />
@@ -33,6 +36,7 @@ export default function AuthPanel({
 function AccountForm({
   register,
   invited,
+  nextPath,
   email,
   setEmail,
   switchForm,
@@ -40,6 +44,7 @@ function AccountForm({
 }: {
   register: boolean
   invited: boolean
+  nextPath?: string
   email: string
   setEmail: (value: string) => void
   switchForm: () => void
@@ -49,8 +54,10 @@ function AccountForm({
   const [visible, setVisible] = useState(false)
   const { state, onSubmit, busy } = useFormAction(register ? signupAction : loginAction)
   useEffect(() => {
-    if (state.success) router.refresh()
-  }, [state.success, router])
+    if (!state.success) return
+    if (nextPath) router.push(nextPath)
+    router.refresh()
+  }, [state.success, nextPath, router])
 
   return (
     <div className="arrive">
@@ -61,6 +68,10 @@ function AccountForm({
             <>
               Create an <em className="text-cherry">account</em>
             </>
+          ) : nextPath ? (
+            <>
+              Open your <em className="text-cherry">match</em>
+            </>
           ) : (
             <>
               Welcome <em className="text-cherry">back</em>
@@ -70,11 +81,13 @@ function AccountForm({
       >
         {invited
           ? `Your invite code is ready. ${register ? 'Sign up' : 'Sign in'} to join the room.`
-          : intent === 'login'
-            ? register
-              ? 'Start your first gift exchange.'
-              : 'Sign in to see your Secret Santa rooms.'
-            : `${register ? 'Sign up' : 'Sign in'} to ${intent === 'create' ? 'host your gift exchange' : 'enter your invite code'}.`}
+          : nextPath && !register
+            ? 'Sign in to unwrap your Secret Santa match and see their wishlist.'
+            : intent === 'login'
+              ? register
+                ? 'Start your first gift exchange.'
+                : 'Sign in to see your Secret Santa rooms.'
+              : `${register ? 'Sign up' : 'Sign in'} to ${intent === 'create' ? 'host your gift exchange' : 'enter your invite code'}.`}
       </PanelHeading>
       <form onSubmit={onSubmit} aria-busy={busy} className="mt-6 space-y-4">
         {register && (

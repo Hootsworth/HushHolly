@@ -5,7 +5,9 @@ import { APIError, getPayload } from 'payload'
 import { randomUUID } from 'node:crypto'
 import { reactions, readRoom, webLink, type Wish } from '@/lib/exchange'
 import { getCurrentUser, loginWithEmail, logoutAppUser } from '@/lib/app-auth'
+import { sendDrawEmails } from '@/lib/email'
 import { relationID, relationIDs } from '@/lib/ids'
+import { fetchLinkPreview, type LinkPreviewResult } from '@/lib/link-preview'
 
 export type ActionState = {
   success: boolean
@@ -290,7 +292,54 @@ export async function drawNamesAction(
       user,
       depth: 0,
     })
-    return { success: true, message: 'Names are drawn. Your match is ready.' }
+
+    let sentCount = 0
+    try {
+      const participantsResult = await payload.find({
+        collection: 'participants',
+        where: { room: { equals: room.id } },
+        depth: 0,
+        pagination: false,
+        overrideAccess: false,
+        user,
+      })
+      const memberIDs = new Set(relationIDs(room.members))
+      const active = participantsResult.docs.filter((p) => memberIDs.has(relationID(p.user)))
+      const userIDs = [...new Set(active.map((p) => relationID(p.user)).filter(Boolean))]
+      if (userIDs.length) {
+        const usersResult = await payload.find({
+          collection: 'users',
+          where: { id: { in: userIDs } },
+          depth: 0,
+          pagination: false,
+          overrideAccess: true,
+        })
+        const emailByUserId = new Map(usersResult.docs.map((u) => [String(u.id), u.email]))
+        const recipients = active.flatMap((p) => {
+          const email = emailByUserId.get(relationID(p.user))
+          return email ? [{ email, displayName: p.displayName }] : []
+        })
+        const emailResult = await sendDrawEmails({
+          roomId: String(room.id),
+          roomName: room.name,
+          theme: room.theme ?? 'sleigh',
+          exchangeDate: room.exchangeDate ?? null,
+          budget: room.budget ?? null,
+          recipients,
+        })
+        sentCount = emailResult.sent
+      }
+    } catch (emailError) {
+      console.error('[drawNamesAction] Draw succeeded, email dispatch failed:', emailError)
+    }
+
+    return {
+      success: true,
+      message:
+        sentCount > 0
+          ? 'Names are drawn and emails are on their way.'
+          : 'Names are drawn. Your match is ready.',
+    }
   } catch (error) {
     if (error instanceof APIError && error.status === 409) return initialError(error.message)
     return initialError("We couldn't draw names. Check the group and restrictions.")
@@ -452,4 +501,10 @@ export async function mailAction(form: FormData): Promise<ActionState> {
   } catch {
     return initialError('Could not send. Refresh the room and try again.')
   }
+}
+
+export async function fetchLinkPreviewAction(url: string): Promise<LinkPreviewResult> {
+  const user = await getCurrentUser()
+  if (!user) return { ok: false, note: 'Please sign in again.' }
+  return fetchLinkPreview(url)
 }

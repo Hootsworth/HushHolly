@@ -36,11 +36,20 @@ function giftNotes(person: Participant, notes: SantaNote[]) {
   }
 }
 
-export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser()
-  if (!user) redirect('/')
-
+export default async function RoomPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ reveal?: string }>
+}) {
   const { id } = await params
+  const { reveal } = await searchParams
+  const user = await getCurrentUser()
+  if (!user) {
+    redirect(`/?next=${encodeURIComponent(`/room/${id}${reveal === '1' ? '?reveal=1' : ''}`)}`)
+  }
+
   const payload = await getPayload({ config })
 
   try {
@@ -122,6 +131,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
             status: room.status,
           }}
           participants={participants}
+          autoReveal={reveal === '1'}
         />
       </main>
     )

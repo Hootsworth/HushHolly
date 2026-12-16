@@ -38,10 +38,12 @@ type Intent = 'create' | 'join' | 'login'
 
 export default function Dashboard({
   viewer,
+  nextPath,
 }: {
   viewer: { name: string; rooms: RoomSummary[] } | null
+  nextPath?: string
 }) {
-  const [intent, setIntent] = useState<Intent | null>(null)
+  const [intent, setIntent] = useState<Intent | null>(nextPath && !viewer ? 'login' : null)
   const router = useRouter()
   const [leaving, signOut] = useTransition()
   const [invite, setInvite] = useState('')
@@ -58,7 +60,9 @@ export default function Dashboard({
     return () => window.removeEventListener('hashchange', checkInvite)
   }, [])
   function dismiss() {
-    if (invite) window.history.replaceState(null, '', window.location.pathname)
+    if (invite || window.location.search.includes('next=')) {
+      window.history.replaceState(null, '', window.location.pathname)
+    }
     setInvite('')
     setIntent(null)
   }
@@ -219,7 +223,7 @@ export default function Dashboard({
               invite={invite}
             />
           ) : (
-            <AuthPanel intent={intent} invited={!!invite} />
+            <AuthPanel intent={intent} invited={!!invite} nextPath={nextPath} />
           )}
         </Panel>
       )}

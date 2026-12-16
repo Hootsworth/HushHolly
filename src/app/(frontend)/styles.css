@@ -262,6 +262,38 @@
     transform: translateX(28px) rotate(3deg);
   }
 }
+@keyframes flap-open {
+  0% {
+    transform: rotateX(0deg);
+  }
+  100% {
+    transform: rotateX(175deg);
+  }
+}
+@keyframes letter-rise {
+  0% {
+    transform: translateY(18px);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(-28px);
+    opacity: 1;
+  }
+}
+@keyframes seal-break {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1.16) rotate(-7deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.72) rotate(12deg);
+    opacity: 0;
+  }
+}
 @keyframes twinkle {
   0%,
   70%,
