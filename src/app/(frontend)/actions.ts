@@ -4,7 +4,14 @@ import config from '@payload-config'
 import { APIError, getPayload } from 'payload'
 import { randomUUID } from 'node:crypto'
 import { reactions, readRoom, webLink, type Wish } from '@/lib/exchange'
-import { getCurrentUser, loginWithEmail, logoutAppUser } from '@/lib/app-auth'
+import {
+  getCurrentUser,
+  loginWithEmail,
+  loginWithGoogle,
+  logoutAppUser,
+  requestPasswordReset,
+  resetPasswordWithToken,
+} from '@/lib/app-auth'
 import { sendDrawEmails } from '@/lib/email'
 import { relationID, relationIDs } from '@/lib/ids'
 import { fetchLinkPreview, type LinkPreviewResult } from '@/lib/link-preview'
@@ -60,6 +67,54 @@ export async function signupAction(_state: ActionState, formData: FormData): Pro
   } catch {
     return initialError('That email may already have an account.')
   }
+}
+
+export async function googleLoginAction(idToken: string): Promise<ActionState> {
+  if (typeof idToken !== 'string' || idToken.length < 20 || idToken.length > 10000) {
+    return initialError("We couldn't verify your Google sign-in. Try again.")
+  }
+
+  const result = await loginWithGoogle(idToken)
+  return result.success
+    ? { success: true, message: 'Signed in with Google.' }
+    : initialError(result.message)
+}
+
+export async function forgotPasswordAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const email = text(formData, 'email', 200).toLowerCase()
+  if (!email.includes('@')) return initialError('Enter a valid email address.')
+
+  const result = await requestPasswordReset(email)
+  return result.success
+    ? {
+        success: true,
+        message:
+          'If an account exists for that email, we sent a reset link. Check your inbox (and spam folder).',
+      }
+    : initialError(result.message)
+}
+
+export async function resetPasswordAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const token = text(formData, 'token', 200)
+  const password = text(formData, 'password', 200)
+  const confirmPassword = text(formData, 'confirmPassword', 200)
+
+  if (token.length < 10) return initialError('This password reset link is missing or invalid.')
+  if (password.length < 8) {
+    return initialError('Use at least 8 characters for your new password.')
+  }
+  if (password !== confirmPassword) return initialError('Those passwords do not match.')
+
+  const result = await resetPasswordWithToken(token, password)
+  return result.success
+    ? { success: true, message: 'Your password has been updated. Taking you to your rooms…' }
+    : initialError(result.message)
 }
 
 export async function logoutAction(): Promise<void> {

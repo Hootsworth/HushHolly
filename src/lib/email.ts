@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { escapeHtml, parseSender, resolveBaseUrl } from './brevo'
 import type { Theme } from './exchange'
 
 type DrawEmailRecipient = {
@@ -22,26 +23,6 @@ const themeAccent: Record<Theme, string> = {
   snow: '#305a8c',
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
-}
-
-function resolveBaseUrl() {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : 'http://localhost:3000')
-  return raw.replace(/\/+$/, '')
-}
-
 function formatDetails(exchangeDate: string | null, budget: number | null) {
   const parts: string[] = []
   if (exchangeDate) {
@@ -55,17 +36,6 @@ function formatDetails(exchangeDate: string | null, budget: number | null) {
     parts.push(`Budget: $${budget}`)
   }
   return parts
-}
-
-function parseSender(raw: string): { name: string; email: string } {
-  const match = /^(.+?)\s*<([^>]+)>$/.exec(raw.trim())
-  if (match) {
-    return {
-      name: match[1].trim().replace(/^["']|["']$/g, '') || 'Hush Holly',
-      email: match[2].trim(),
-    }
-  }
-  return { name: 'Hush Holly', email: raw.trim() }
 }
 
 function buildMessageBody(params: {

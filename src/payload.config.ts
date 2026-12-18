@@ -9,6 +9,7 @@ import { Users } from './collections/Users'
 import { Rooms } from './collections/Rooms'
 import { Participants } from './collections/Participants'
 import { SantaNotes } from './collections/SantaNotes'
+import { createBrevoEmailAdapter } from './lib/brevo'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -61,6 +62,7 @@ export default buildConfig({
     push: process.env.NODE_ENV !== 'production' || process.env.PAYLOAD_DB_PUSH === 'true',
   }),
   editor: lexicalEditor(),
+  email: createBrevoEmailAdapter(),
   i18n: {
     fallbackLanguage: 'en',
     supportedLanguages: { en: adminLanguage },
