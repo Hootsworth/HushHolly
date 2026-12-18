@@ -155,6 +155,63 @@ export function buildPasswordResetEmail({ name, resetUrl }: { name: string; rese
   return { html, text }
 }
 
+export function buildPasswordResetOtpEmail({ name, code }: { name: string; code: string }): {
+  html: string
+  text: string
+} {
+  const accent = '#bf1f26'
+  const safeName = escapeHtml(name || 'friend')
+  const formattedCode = escapeHtml(`${code.slice(0, 3)} ${code.slice(3)}`)
+
+  const html = `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px 12px;background-color:#fffbf3;color:#2b1d19;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#ffffff;border:1px solid #dccdc1;">
+      <tr>
+        <td style="height:6px;background-color:${accent};font-size:0;line-height:0;">&nbsp;</td>
+      </tr>
+      <tr>
+        <td style="padding:36px 32px 32px;text-align:center;">
+          <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:${accent};">Hush Holly</p>
+          <h1 style="margin:0 0 14px;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.15;font-weight:500;color:#2b1d19;">
+            Your reset <em style="color:${accent};">code</em>
+          </h1>
+          <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#584944;">
+            Hello ${safeName}, enter this 6-digit code in Hush Holly to choose a new password.
+          </p>
+          <div style="display:inline-block;margin:4px auto 24px;padding:18px 24px;background-color:#fffbf3;border:1px dashed #dccdc1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:0.22em;color:${accent};">
+            ${formattedCode}
+          </div>
+          <p style="margin:0;font-size:13px;line-height:1.5;color:#584944;">
+            This code expires in 10 minutes. If you didn&apos;t ask to reset your password, you can safely ignore this email.
+          </p>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:16px 32px;border-top:1px solid #dccdc1;background-color:#fffbf3;text-align:center;font-size:12px;color:#584944;">
+          Sent from Hush Holly
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`
+
+  const text = [
+    'Hush Holly — Your password reset code',
+    '',
+    `Hello ${name || 'friend'},`,
+    '',
+    'Enter this 6-digit code in Hush Holly to choose a new password:',
+    '',
+    `${code.slice(0, 3)} ${code.slice(3)}`,
+    '',
+    'This code expires in 10 minutes.',
+    "If you didn't ask to reset your password, you can safely ignore this email.",
+  ].join('\n')
+
+  return { html, text }
+}
+
 function extractAddressList(input: unknown): string[] {
   if (!input) return []
   const items = Array.isArray(input) ? input : [input]

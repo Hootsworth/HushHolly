@@ -1,18 +1,19 @@
 'use client'
 
-import { startTransition, useActionState, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, useTransition, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   forgotPasswordAction,
   googleLoginAction,
   loginAction,
   signupAction,
-  type ActionState,
+  verifyResetOtpAction,
 } from '@/app/(frontend)/actions'
 import { isFirebaseConfigured, signInWithGooglePopup } from '@/lib/firebase-client'
 import { ArrowIcon } from './Icons'
 import { PanelHeading } from './Panel'
 import ChristmasLoader from './ChristmasLoader'
+import ResetPasswordForm from './ResetPasswordForm'
 import { useFormAction } from './useFormAction'
 
 type AuthMode = 'login' | 'register' | 'forgot'
@@ -30,7 +31,14 @@ export default function AuthPanel({
   const [email, setEmail] = useState('')
 
   if (mode === 'forgot') {
-    return <ForgotPasswordForm email={email} setEmail={setEmail} onBack={() => setMode('login')} />
+    return (
+      <ForgotPasswordForm
+        email={email}
+        setEmail={setEmail}
+        nextPath={nextPath}
+        onBack={() => setMode('login')}
+      />
+    )
   }
 
   return (
@@ -313,28 +321,206 @@ function AccountForm({
 function ForgotPasswordForm({
   email,
   setEmail,
+  nextPath,
   onBack,
 }: {
   email: string
   setEmail: (value: string) => void
+  nextPath?: string
   onBack: () => void
 }) {
-  const [state, dispatch, pending] = useActionState(
-    async (previous: ActionState, data: FormData) => {
-      try {
-        return await forgotPasswordAction(previous, data)
-      } catch {
-        return { success: false, message: 'Connection lost. Check your connection and try again.' }
-      }
-    },
-    { success: false, message: '' } as ActionState,
-  )
+  const [step, setStep] = useState<'email' | 'otp' | 'reset'>('email')
+  const [resetToken, setResetToken] = useState('')
+  const [code, setCode] = useState('')
+  const [sendError, setSendError] = useState('')
+  const [otpError, setOtpError] = useState('')
+  const [resendNotice, setResendNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  const [sendPending, startSend] = useTransition()
+  const [otpPending, startOtp] = useTransition()
+  const [resendBusy, setResendBusy] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSendSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (sendPending) return
+    setSendError('')
     const data = new FormData(event.currentTarget)
-    startTransition(() => dispatch(data))
+    startSend(async () => {
+      try {
+        const result = await forgotPasswordAction({ success: false, message: '' }, data)
+        if (!result.success) {
+          setSendError(result.message)
+          return
+        }
+        setResendNotice(null)
+        setOtpError('')
+        setCode('')
+        setStep('otp')
+      } catch {
+        setSendError('Connection lost. Check your connection and try again.')
+      }
+    })
+  }
+
+  function handleOtpSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (otpPending || resendBusy) return
+    setOtpError('')
+    const data = new FormData(event.currentTarget)
+    startOtp(async () => {
+      try {
+        const result = await verifyResetOtpAction({ success: false, message: '' }, data)
+        if (!result.success || !result.resetToken) {
+          setOtpError(result.message || "We couldn't verify that code.")
+          return
+        }
+        setResetToken(result.resetToken)
+        setStep('reset')
+      } catch {
+        setOtpError('Connection lost. Check your connection and try again.')
+      }
+    })
+  }
+
+  async function handleResend() {
+    if (resendBusy || otpPending) return
+    setResendBusy(true)
+    setResendNotice(null)
+    setOtpError('')
+    try {
+      const data = new FormData()
+      data.set('email', email)
+      const result = await forgotPasswordAction({ success: false, message: '' }, data)
+      setResendNotice({
+        ok: result.success,
+        text: result.success ? 'We sent a fresh 6-digit code to your inbox.' : result.message,
+      })
+    } catch {
+      setResendNotice({
+        ok: false,
+        text: 'Connection lost. Check your connection and try again.',
+      })
+    } finally {
+      setResendBusy(false)
+    }
+  }
+
+  if (step === 'reset' && resetToken) {
+    return (
+      <div className="arrive">
+        <PanelHeading
+          art="present"
+          title={
+            <>
+              Choose a new <em className="text-cherry">password</em>
+            </>
+          }
+        >
+          Pick a new password with at least 8 characters.
+        </PanelHeading>
+        <ResetPasswordForm token={resetToken} nextPath={nextPath} />
+      </div>
+    )
+  }
+
+  if (step === 'otp') {
+    const busy = otpPending || resendBusy
+    return (
+      <div className="arrive">
+        <PanelHeading
+          art="invite"
+          title={
+            <>
+              Enter your <em className="text-cherry">reset code</em>
+            </>
+          }
+        >
+          Type the 6-digit code we emailed to <strong className="text-ink">{email}</strong>.
+        </PanelHeading>
+        <p className="mt-4 rounded-[5px] border border-[#17624e]/30 bg-[#17624e]/8 px-3.5 py-2.5 text-sm text-[#17624e]">
+          If an account exists for that email, a 6-digit code is on its way. Check your inbox and
+          spam folder.
+        </p>
+        <form onSubmit={handleOtpSubmit} aria-busy={busy} className="mt-5 space-y-4">
+          <input type="hidden" name="email" value={email} />
+          <label className="block">
+            <span className="form-label">6-digit code</span>
+            <input
+              autoComplete="one-time-code"
+              className="field text-center font-mono text-2xl tracking-[0.28em]"
+              disabled={busy}
+              inputMode="numeric"
+              maxLength={10}
+              name="code"
+              onChange={(event) => setCode(event.target.value)}
+              placeholder="123456"
+              required
+              value={code}
+            />
+          </label>
+          {otpError && !busy && (
+            <p className="arrive text-sm text-cherry" role="alert">
+              {otpError}
+            </p>
+          )}
+          {resendNotice && !busy && (
+            <p
+              className={
+                resendNotice.ok
+                  ? 'arrive rounded-[5px] border border-[#17624e]/30 bg-[#17624e]/8 px-3.5 py-2.5 text-sm text-[#17624e]'
+                  : 'arrive text-sm text-cherry'
+              }
+              role={resendNotice.ok ? 'status' : 'alert'}
+            >
+              {resendNotice.text}
+            </p>
+          )}
+          <button className="primary-button mt-2 w-full" disabled={busy}>
+            {otpPending ? (
+              <ChristmasLoader label="Verifying code…" />
+            ) : (
+              <>
+                Verify code <ArrowIcon className="size-5" />
+              </>
+            )}
+          </button>
+        </form>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+          <button
+            type="button"
+            className="text-cherry hover:underline"
+            disabled={busy}
+            onClick={handleResend}
+          >
+            {resendBusy ? 'Sending another code…' : 'Resend code'}
+          </button>
+          <button
+            type="button"
+            className="text-muted hover:text-ink hover:underline"
+            disabled={busy}
+            onClick={() => {
+              setCode('')
+              setOtpError('')
+              setResendNotice(null)
+              setSendError('')
+              setStep('email')
+            }}
+          >
+            Use a different email
+          </button>
+        </div>
+        <p className="mt-5 text-center text-sm text-muted">
+          Remembered it?{' '}
+          <button
+            type="button"
+            className="ink-link -my-2 py-2 font-bold text-cherry"
+            disabled={busy}
+            onClick={onBack}
+          >
+            Back to sign in
+          </button>
+        </p>
+      </div>
+    )
   }
 
   return (
@@ -347,16 +533,16 @@ function ForgotPasswordForm({
           </>
         }
       >
-        Enter your email and we&apos;ll send you a link to choose a new password.
+        Enter your email and we&apos;ll send you a 6-digit reset code.
       </PanelHeading>
-      <form onSubmit={handleSubmit} aria-busy={pending} className="mt-6 space-y-4">
+      <form onSubmit={handleSendSubmit} aria-busy={sendPending} className="mt-6 space-y-4">
         <label className="block">
           <span className="form-label">Email</span>
           <input
             autoComplete="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            disabled={pending}
+            disabled={sendPending}
             maxLength={200}
             className="field"
             name="email"
@@ -365,25 +551,17 @@ function ForgotPasswordForm({
             required
           />
         </label>
-        {state.message && !pending && (
-          <p
-            className={
-              state.success
-                ? 'arrive rounded-[5px] border border-[#17624e]/30 bg-[#17624e]/8 px-3.5 py-2.5 text-sm text-[#17624e]'
-                : 'arrive text-sm text-cherry'
-            }
-            role={state.success ? 'status' : 'alert'}
-          >
-            {state.message}
+        {sendError && !sendPending && (
+          <p className="arrive text-sm text-cherry" role="alert">
+            {sendError}
           </p>
         )}
-        <button className="primary-button mt-2 w-full" disabled={pending}>
-          {pending ? (
-            <ChristmasLoader label="Sending reset link…" />
+        <button className="primary-button mt-2 w-full" disabled={sendPending}>
+          {sendPending ? (
+            <ChristmasLoader label="Sending reset code…" />
           ) : (
             <>
-              {state.success ? 'Send another link' : 'Send reset link'}{' '}
-              <ArrowIcon className="size-5" />
+              Send reset code <ArrowIcon className="size-5" />
             </>
           )}
         </button>
@@ -393,7 +571,7 @@ function ForgotPasswordForm({
         <button
           type="button"
           className="ink-link -my-2 py-2 font-bold text-cherry"
-          disabled={pending}
+          disabled={sendPending}
           onClick={onBack}
         >
           Back to sign in

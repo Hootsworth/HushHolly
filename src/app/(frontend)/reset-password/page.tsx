@@ -42,12 +42,12 @@ export default async function ResetPasswordPage({
                   art="invite"
                   title={
                     <>
-                      Invalid reset <em className="text-cherry">link</em>
+                      Reset your <em className="text-cherry">password</em>
                     </>
                   }
                 >
-                  This password reset link is missing or incomplete. Request a new link from the
-                  sign-in form.
+                  Use <strong>Forgot password?</strong> on the sign-in screen to get a 6-digit reset
+                  code and set a new password right away.
                 </PanelHeading>
                 <Link href="/" className="primary-button mt-6 w-full">
                   Return to Hush Holly

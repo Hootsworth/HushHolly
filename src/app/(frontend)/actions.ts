@@ -11,6 +11,7 @@ import {
   logoutAppUser,
   requestPasswordReset,
   resetPasswordWithToken,
+  verifyPasswordResetOtp,
 } from '@/lib/app-auth'
 import { sendDrawEmails } from '@/lib/email'
 import { relationID, relationIDs } from '@/lib/ids'
@@ -20,6 +21,7 @@ export type ActionState = {
   success: boolean
   message: string
   roomID?: string
+  resetToken?: string
 }
 
 const initialError = (message: string): ActionState => ({
@@ -92,7 +94,25 @@ export async function forgotPasswordAction(
     ? {
         success: true,
         message:
-          'If an account exists for that email, we sent a reset link. Check your inbox (and spam folder).',
+          'If an account exists for that email, we sent a 6-digit reset code. Check your inbox (and spam folder).',
+      }
+    : initialError(result.message)
+}
+
+export async function verifyResetOtpAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const email = text(formData, 'email', 200).toLowerCase()
+  const code = text(formData, 'code', 20)
+  if (!email.includes('@')) return initialError('Enter a valid email address.')
+
+  const result = await verifyPasswordResetOtp(email, code)
+  return result.success
+    ? {
+        success: true,
+        message: 'Code verified.',
+        resetToken: result.resetToken,
       }
     : initialError(result.message)
 }
@@ -105,7 +125,7 @@ export async function resetPasswordAction(
   const password = text(formData, 'password', 200)
   const confirmPassword = text(formData, 'confirmPassword', 200)
 
-  if (token.length < 10) return initialError('This password reset link is missing or invalid.')
+  if (token.length < 10) return initialError('This password reset session is missing or invalid.')
   if (password.length < 8) {
     return initialError('Use at least 8 characters for your new password.')
   }

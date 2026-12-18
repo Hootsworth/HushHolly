@@ -8,16 +8,23 @@ import ChristmasLoader from './ChristmasLoader'
 import { ArrowIcon } from './Icons'
 import { useFormAction } from './useFormAction'
 
-export default function ResetPasswordForm({ token }: { token: string }) {
+export default function ResetPasswordForm({
+  token,
+  nextPath,
+}: {
+  token: string
+  nextPath?: string
+}) {
   const router = useRouter()
   const [visible, setVisible] = useState(false)
   const { state, onSubmit, busy } = useFormAction(resetPasswordAction)
+  const destination = nextPath || '/'
 
   useEffect(() => {
     if (!state.success) return
-    router.push('/')
+    router.push(destination)
     router.refresh()
-  }, [state.success, router])
+  }, [state.success, destination, router])
 
   return (
     <form onSubmit={onSubmit} aria-busy={busy} className="mt-6 space-y-4">
@@ -86,7 +93,7 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       </button>
       {state.success && (
         <p className="text-center text-sm text-muted">
-          <Link href="/" className="ink-link font-semibold text-cherry">
+          <Link href={destination} className="ink-link font-semibold text-cherry">
             Go to your rooms
           </Link>
         </p>
