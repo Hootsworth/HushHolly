@@ -1,4 +1,4 @@
-import { APIError, type CollectionConfig, type PayloadRequest } from 'payload'
+import { APIError, type CollectionConfig, type PayloadRequest, type Where } from 'payload'
 import { relationID } from '@/lib/ids'
 import { reactions } from '@/lib/exchange'
 
@@ -63,7 +63,11 @@ export const SantaNotes: CollectionConfig = {
     create: ({ req }) => req.user?.collection === 'users' && Boolean(req.context.mailRoomID),
     update: async ({ req }) => {
       const ids = await pair(req)
-      return ids ? { recipient: { equals: ids.self }, kind: { equals: 'question' } } : false
+      if (!ids) return false
+      const query: Where = {
+        and: [{ recipient: { equals: ids.self } }, { kind: { equals: 'question' } }],
+      }
+      return query
     },
   },
   hooks: {
@@ -73,7 +77,13 @@ export const SantaNotes: CollectionConfig = {
         if (operation === 'update') {
           if (originalDoc.answer || !data.answer?.trim())
             throw new APIError('This question has already been answered.', 409)
-          return { answer: data.answer.trim() }
+          return {
+            ...data,
+            recipient: relationID(originalDoc.recipient),
+            kind: originalDoc.kind,
+            question: originalDoc.question,
+            answer: data.answer.trim(),
+          }
         }
         const ids = await pair(req)
         if (!ids) throw new APIError('No match.', 403)

@@ -630,7 +630,9 @@ export async function mailAction(form: FormData): Promise<ActionState> {
       } else return initialError('Invalid message.')
     }
     return { success: true, message: 'Sent.' }
-  } catch {
+  } catch (error) {
+    console.error('[mailAction] Failed to send note:', error)
+    if (error instanceof APIError && error.status === 409) return initialError(error.message)
     return initialError('Could not send. Refresh the room and try again.')
   }
 }
